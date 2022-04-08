@@ -58,6 +58,7 @@ CMiniDexed::CMiniDexed (CConfig *pConfig, CInterruptSystem *pInterrupt,
 		m_nProgram[i] = 0;
 		m_nVolume[i] = 100;
 		m_nPan[i] = 64;
+		m_fPan[i] = 0.5f;
 		m_nMasterTune[i] = 0;
 		m_nMIDIChannel[i] = CMIDIDevice::Disabled;
 
@@ -113,8 +114,6 @@ CMiniDexed::CMiniDexed (CConfig *pConfig, CInterruptSystem *pInterrupt,
 	}
 #endif
 
-	SetParameter (ParameterCompressorEnable, 1);
-
 	// BEGIN setup reverb
 	reverb = new AudioEffectPlateReverb(pConfig->GetSampleRate());
 	SetParameter (ParameterReverbEnable, 1);
@@ -123,8 +122,10 @@ CMiniDexed::CMiniDexed (CConfig *pConfig, CInterruptSystem *pInterrupt,
 	SetParameter (ParameterReverbLowDamp, 50);
 	SetParameter (ParameterReverbLowPass, 30);
 	SetParameter (ParameterReverbDiffusion, 65);
-	SetParameter (ParameterReverbSend, 80);
+	SetParameter (ParameterReverbLevel, 80);
 	// END setup reverb
+
+	SetParameter (ParameterCompressorEnable, 1);
 };
 
 bool CMiniDexed::Initialize (void)
@@ -183,7 +184,7 @@ bool CMiniDexed::Initialize (void)
 		SetParameter (ParameterReverbLowDamp, m_PerformanceConfig.GetReverbLowDamp ());
 		SetParameter (ParameterReverbLowPass, m_PerformanceConfig.GetReverbLowPass ());
 		SetParameter (ParameterReverbDiffusion, m_PerformanceConfig.GetReverbDiffusion ());
-		SetParameter (ParameterReverbSend, m_PerformanceConfig.GetReverbSend ());
+		SetParameter (ParameterReverbLevel, m_PerformanceConfig.GetReverbLevel ());
 	}
 	else
 	{
@@ -298,7 +299,7 @@ void CMiniDexed::Run (unsigned nCore)
 			for (unsigned i = 0; i < CConfig::TGsCore23; i++, nTG++)
 			{
 				assert (m_pTG[nTG]);
-				m_pTG[nTG]->getSamples (m_nFramesToProcess, m_OutputLevel[nTG]);
+				m_pTG[nTG]->getSamples (m_OutputLevel[nTG],m_nFramesToProcess);
 			}
 		}
 	}
@@ -368,7 +369,8 @@ void CMiniDexed::SetPan (unsigned nPan, unsigned nTG)
 
 	assert (nTG < CConfig::ToneGenerators);
 	m_nPan[nTG] = nPan;
-
+	m_fPan[nTG]=mapfloat(nPan,0,127,0.0,1.0);
+	
 	m_UI.ParameterChanged ();
 }
 
@@ -550,9 +552,9 @@ void CMiniDexed::SetParameter (TParameter Parameter, int nValue)
 		m_ReverbSpinLock.Release ();
 		break;
 
-	case ParameterReverbSend:
+	case ParameterReverbLevel:
 		m_ReverbSpinLock.Acquire ();
-		reverb->send (nValue / 99.0);
+		reverb->level (nValue / 99.0);
 		m_ReverbSpinLock.Release ();
 		break;
 
@@ -672,11 +674,20 @@ void CMiniDexed::ProcessSound (void)
 			m_GetChunkTimer.Start ();
 		}
 
-		int16_t SampleBuffer[nFrames];
-		m_pTG[0]->getSamples (nFrames, SampleBuffer);
+		float32_t SampleBuffer[nFrames];
+		m_pTG[0]->getSamples (SampleBuffer, nFrames);
 
-		if (   m_pSoundDevice->Write (SampleBuffer, sizeof SampleBuffer)
-		    != (int) sizeof SampleBuffer)
+		// Convert dual float array (left, right) to single int16 array (left/right)
+		float32_t tmp_float[nFrames*2];
+		int16_t tmp_int[nFrames*2];
+		for(uint16_t i=0; i<nFrames;i++)
+		{
+			tmp_float[i*2]=SampleBuffer[i];
+			tmp_float[(i*2)+1]=SampleBuffer[i];
+		}
+		arm_float_to_q15(tmp_float,tmp_int,nFrames*2);
+
+		if (m_pSoundDevice->Write (tmp_int, sizeof(tmp_int)) != (int) sizeof(tmp_int))
 		{
 			LOGERR ("Sound data dropped");
 		}
@@ -716,7 +727,7 @@ void CMiniDexed::ProcessSound (void)
 		for (unsigned i = 0; i < CConfig::TGsCore1; i++)
 		{
 			assert (m_pTG[i]);
-			m_pTG[i]->getSamples (nFrames, m_OutputLevel[i]);
+			m_pTG[i]->getSamples (m_OutputLevel[i], nFrames);
 		}
 
 		// wait for cores 2 and 3 to complete their work
@@ -728,54 +739,77 @@ void CMiniDexed::ProcessSound (void)
 			}
 		}
 
+		//
+		// Audio signal path after tone generators starts here
+		//
+
 		// now mix the output of all TGs
-		int16_t SampleBuffer[nFrames][2];
+		float32_t SampleBuffer[2][nFrames];
+		uint8_t indexL=0, indexR=1;
 
-		assert (CConfig::ToneGenerators == 8);
-		for (unsigned i = 0; i < nFrames; i++)
+		if (m_bChannelsSwapped)
 		{
-			int32_t nLeft =   m_OutputLevel[0][i] * (127-m_nPan[0])
-					+ m_OutputLevel[1][i] * (127-m_nPan[1])
-					+ m_OutputLevel[2][i] * (127-m_nPan[2])
-					+ m_OutputLevel[3][i] * (127-m_nPan[3])
-					+ m_OutputLevel[4][i] * (127-m_nPan[4])
-					+ m_OutputLevel[5][i] * (127-m_nPan[5])
-					+ m_OutputLevel[6][i] * (127-m_nPan[6])
-					+ m_OutputLevel[7][i] * (127-m_nPan[7]);
-			nLeft >>= m_nActiveTGsLog2 + 7;
-
-			int32_t nRight =   m_OutputLevel[0][i] * m_nPan[0]
-					 + m_OutputLevel[1][i] * m_nPan[1]
-					 + m_OutputLevel[2][i] * m_nPan[2]
-					 + m_OutputLevel[3][i] * m_nPan[3]
-					 + m_OutputLevel[4][i] * m_nPan[4]
-					 + m_OutputLevel[5][i] * m_nPan[5]
-					 + m_OutputLevel[6][i] * m_nPan[6]
-					 + m_OutputLevel[7][i] * m_nPan[7];
-			nRight >>= m_nActiveTGsLog2 + 7;
-
-			if (!m_bChannelsSwapped)
-			{
-				SampleBuffer[i][0] = (int16_t) nLeft;
-				SampleBuffer[i][1] = (int16_t) nRight;
-			}
-			else
-			{
-				SampleBuffer[i][0] = (int16_t) nRight;
-				SampleBuffer[i][1] = (int16_t) nLeft;
-			}
+			indexL=1;
+			indexR=0;
 		}
+
+		// init left sum output
+		assert (SampleBuffer[0]!=NULL);
+		arm_fill_f32(0.0, SampleBuffer[0], nFrames);
+		// init right sum output
+		assert (SampleBuffer[1]!=NULL);
+		arm_fill_f32(0.0, SampleBuffer[1], nFrames);
+		
+		assert (CConfig::ToneGenerators == 8);
+
+		// BEGIN stereo panorama
+		for (uint8_t i = 0; i < CConfig::ToneGenerators; i++)
+		{
+			float32_t tmpBuffer[nFrames];
+
+			m_PanoramaSpinLock.Acquire ();
+			// calculate left panorama of this TG
+			arm_scale_f32(m_OutputLevel[i], 1.0f-m_fPan[i], tmpBuffer, nFrames);
+			// add left panorama output of this TG to sum output
+			arm_add_f32(SampleBuffer[indexL], tmpBuffer, SampleBuffer[indexL], nFrames);
+
+			// calculate right panorama of this TG
+			arm_scale_f32(m_OutputLevel[i], m_fPan[i], tmpBuffer, nFrames);
+			// add right panaorama output of this TG to sum output
+			arm_add_f32(SampleBuffer[indexR], tmpBuffer, SampleBuffer[indexR], nFrames);
+			m_PanoramaSpinLock.Release ();
+		}
+		// END stereo panorama
 
 		// BEGIN adding reverb
 		if (m_nParameter[ParameterReverbEnable])
 		{
+			float32_t ReverbBuffer[2][nFrames];
+
 			m_ReverbSpinLock.Acquire ();
-			reverb->doReverb(nFrames,SampleBuffer);
+			reverb->doReverb(SampleBuffer[indexL],SampleBuffer[indexR],ReverbBuffer[0], ReverbBuffer[1],nFrames);
 			m_ReverbSpinLock.Release ();
+
+			// scale down and add left reverb buffer by reverb level 
+			arm_scale_f32(ReverbBuffer[0], reverb->get_level(), ReverbBuffer[0], nFrames);
+			arm_add_f32(SampleBuffer[indexL], ReverbBuffer[0], SampleBuffer[indexL], nFrames);
+			// scale down and add right reverb buffer by reverb level 
+			arm_scale_f32(ReverbBuffer[1], reverb->get_level(), ReverbBuffer[1], nFrames);
+			arm_add_f32(SampleBuffer[indexR], ReverbBuffer[1], SampleBuffer[indexR], nFrames);
 		}
 		// END adding reverb
 
-		if (m_pSoundDevice->Write (SampleBuffer, sizeof SampleBuffer) != (int) sizeof SampleBuffer)
+		// Convert dual float array (left, right) to single int16 array (left/right)
+		float32_t tmp_float[nFrames*2];
+		int16_t tmp_int[nFrames*2];
+		for(uint16_t i=0; i<nFrames;i++)
+		{
+			tmp_float[i*2]=SampleBuffer[indexL][i];
+			tmp_float[(i*2)+1]=SampleBuffer[indexR][i];
+		}
+		arm_float_to_q15(tmp_float,tmp_int,nFrames*2);
+
+		if (m_pSoundDevice->Write (tmp_int, sizeof(tmp_int)) != (int) sizeof(tmp_int))
 		{
 			LOGERR ("Sound data dropped");
 		}
@@ -812,7 +846,7 @@ bool CMiniDexed::SavePerformance (void)
 	m_PerformanceConfig.SetReverbLowDamp (m_nParameter[ParameterReverbLowDamp]);
 	m_PerformanceConfig.SetReverbLowPass (m_nParameter[ParameterReverbLowPass]);
 	m_PerformanceConfig.SetReverbDiffusion (m_nParameter[ParameterReverbDiffusion]);
-	m_PerformanceConfig.SetReverbSend (m_nParameter[ParameterReverbSend]);
+	m_PerformanceConfig.SetReverbLevel (m_nParameter[ParameterReverbLevel]);
 
 	return m_PerformanceConfig.Save ();
 }
