@@ -19,5 +19,5 @@ cd -
 
 # Use fixed master branch of Synth_Dexed
 cd Synth_Dexed/
-git checkout -f 3c683fc801
+git checkout -f 22b444b5ccb2c485f0edf966117a4e4c31d941a8
 cd -
