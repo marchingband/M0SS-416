@@ -31,6 +31,7 @@ LIBS += \
 	$(CIRCLEHOME)/lib/libcircle.a \
 	$(CIRCLEHOME)/addon/wlan/hostap/wpa_supplicant/libwpa_supplicant.a \
 	$(CIRCLEHOME)/addon/wlan/libwlan.a \
-	$(CIRCLEHOME)/lib/net/libnet.a
+	$(CIRCLEHOME)/lib/net/libnet.a \
+	$(CIRCLEHOME)/addon/WS28XX/libws28xx.a
 
 -include $(DEPS)

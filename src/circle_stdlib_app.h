@@ -110,30 +110,34 @@ public:
                 }
 
                 mbScreenAvailable = mScreenUnbuffered.Initialize ();
-#if 0
+// #if 0
                 if (!mSerial.Initialize (115200))
                 {
                         return false;
                 }
-#endif
-                CDevice *pTarget =
-                        mDeviceNameService.GetDevice (mOptions.GetLogDevice (), false);
-                if (pTarget == 0)
-                {
-                        pTarget = &mScreen;
-                }
-
-                if (!mLogger.Initialize (pTarget))
+                if (!mLogger.Initialize (&mSerial))
                 {
                         return false;
                 }
+// #endif
+                // CDevice *pTarget =
+                //         mDeviceNameService.GetDevice (mOptions.GetLogDevice (), false);
+                // if (pTarget == 0)
+                // {
+                //         pTarget = &mScreen;
+                // }
+
+                // if (!mLogger.Initialize (pTarget))
+                // {
+                //         return false;
+                // }
 
                 return mTimer.Initialize ();
         }
 
 protected:
         CScreenDevice   mScreenUnbuffered;
-        //CSerialDevice   mSerial;
+        CSerialDevice   mSerial;
         CWriteBufferDevice mScreen;
         bool            mbScreenAvailable;
         CTimer          mTimer;

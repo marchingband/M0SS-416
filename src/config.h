@@ -56,8 +56,15 @@ public:
 	static const unsigned DefToneGenerators = MinToneGenerators;
 #else
 	// Pi 2 or 3 quad core
-	static const unsigned TGsCore1 = 2;		// process 2 TGs on core 1
-	static const unsigned TGsCore23 = 3;		// process 3 TGs on core 2 and 3 each
+	// static const unsigned TGsCore1 = 2;		// process 2 TGs on core 1
+	// static const unsigned TGsCore23 = 3;		// process 3 TGs on core 2 and 3 each
+	// static const unsigned TGsCore1Opt = 0;
+	// static const unsigned TGsCore23Opt = 0;
+	// static const unsigned MinToneGenerators = TGsCore1 + 2*TGsCore23;
+	// static const unsigned AllToneGenerators = MinToneGenerators;
+	// static const unsigned DefToneGenerators = AllToneGenerators;
+	static const unsigned TGsCore1 = 1;		// process 2 TGs on core 1
+	static const unsigned TGsCore23 = 0;		// process 3 TGs on core 2 and 3 each
 	static const unsigned TGsCore1Opt = 0;
 	static const unsigned TGsCore23Opt = 0;
 	static const unsigned MinToneGenerators = TGsCore1 + 2*TGsCore23;

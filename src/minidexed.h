@@ -36,7 +36,7 @@
 #include <circle/interrupt.h>
 #include <circle/gpiomanager.h>
 #include <circle/i2cmaster.h>
-#include <circle/spimaster.h>
+// #include <circle/spimaster.h>
 #include <circle/multicore.h>
 #include <circle/sound/soundbasedevice.h>
 #include <circle/sched/scheduler.h>
@@ -58,7 +58,9 @@ class CMiniDexed
 {
 public:
 	CMiniDexed (CConfig *pConfig, CInterruptSystem *pInterrupt,
-		    CGPIOManager *pGPIOManager, CI2CMaster *pI2CMaster, CSPIMaster *pSPIMaster, FATFS *pFileSystem);
+		    CGPIOManager *pGPIOManager, 
+			// CI2CMaster *pI2CMaster, CSPIMaster *pSPIMaster, 
+			FATFS *pFileSystem);
 	~CMiniDexed (void); // Add destructor
 
 	bool Initialize (void);
@@ -316,7 +318,7 @@ private:
 
 	CMIDIKeyboard *m_pMIDIKeyboard[CConfig::MaxUSBMIDIDevices];
 	CPCKeyboard m_PCKeyboard;
-	CSerialMIDIDevice m_SerialMIDI;
+	// CSerialMIDIDevice m_SerialMIDI;
 	bool m_bUseSerial;
 	bool m_bQuadDAC8Chan;
 

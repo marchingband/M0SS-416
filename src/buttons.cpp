@@ -1,0 +1,266 @@
+#include <circle/logger.h>
+#include <circle/util.h>
+#include "strings.h"
+#include <circle/timer.h>
+#include <circle/gpiopin.h>
+
+#include "buttons.h"
+#include "minidexed.h"
+
+static const char FromButtons[] = "buttons";
+
+CGPIOPin mux_a0(2, GPIOModeOutput);
+CGPIOPin mux_a1(3, GPIOModeOutput);
+CGPIOPin mux_a2(4, GPIOModeOutput);
+CGPIOPin mux_1(5, GPIOModeInput);
+CGPIOPin mux_2(6, GPIOModeInput);
+CGPIOPin mux_3(12, GPIOModeInput);
+CGPIOPin button1(17, GPIOModeInputPullUp);
+CGPIOPin button2(20, GPIOModeInputPullUp);
+CGPIOPin button3(25, GPIOModeInputPullUp);
+CGPIOPin button4(26, GPIOModeInputPullUp);
+CGPIOPin button5(27, GPIOModeInputPullUp);
+CGPIOPin button6(24, GPIOModeInputPullUp);
+
+static CMiniDexed *minidexed = nullptr;
+
+u8 button_pushes[NUM_BUTTONS]               = { 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0};
+u8 button_state[NUM_BUTTONS]                = { 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1};
+unsigned int button_time[NUM_BUTTONS]       = { 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0};
+
+const u8 mux_code[8][3] = {
+    {0,0,0},
+    {0,0,1},
+    {0,1,0},
+    {0,1,1},
+    {1,0,0},
+    {1,0,1},
+    {1,1,0},
+    {1,1,1}
+};
+
+bool alt_held(){
+    return button_state[BUTTON_NUM_ALT] == 0;
+}
+
+int param_active = PARAM_NONE;
+int op_active = 0;
+
+void handle_encoder(bool up){
+    // CLogger::Get ()->Write (FromButtons, LogDebug, "handle_encoder %s", up ? "up" : "down");
+    static u64 last_encoder_click = 0;
+
+    struct param_t param = params[param_active];
+    uint8_t op_code = param.is_global ? OP_CODE_GLOBAL : op_active;
+    uint8_t val = minidexed->GetVoiceParameter(param.idx, op_code, 0);
+    if(up){
+        val += val < param.max;
+    } else {
+        val -= val > 0;
+    }
+    minidexed->SetVoiceParameter(param.idx, val, op_code, 0);
+    // u64 passed = now - last_encoder_click;
+    // last_encoder_click = now;
+    // int click_multiplier = passed > 100000 ? 1 : passed > 50000 ? 4 : passed > 10000 ? 10 : 30;
+}
+
+
+void handle_button_press(int num){
+    switch(num){
+        case 28:
+            param_active = alt_held() ? PEG_RATE_1 : PEG_LVL_1;
+            break;
+        case 18:
+            param_active = alt_held() ? PEG_RATE_2 : PEG_LVL_2;
+            break;
+        case 3:
+            param_active = alt_held() ? PEG_RATE_3 : PEG_LVL_3;
+            break;
+        case 15:
+            param_active = alt_held() ? PEG_RATE_4 : PEG_LVL_4;
+            break;
+        case 0:
+            param_active = FB;
+            break;
+        case 12:
+            if(alt_held()){
+                // save
+            } else {
+                // load patch
+            }
+            break;
+        case 9:{
+            if(alt_held()){
+                param_active = TRANSPOSE;
+            } else {
+                bool key_sync = minidexed->GetVoiceParameter(params[KEY_SYNC].idx, OP_CODE_GLOBAL, 0);
+                key_sync = key_sync == 0 ? 1 : 0;
+                minidexed->SetVoiceParameter(params[KEY_SYNC].idx, key_sync, OP_CODE_GLOBAL, 0);
+            }
+            break;
+        }
+        case 19:
+            param_active = alt_held() ? DLY : FRQ;
+            break;
+        case 1:
+            param_active = alt_held() ? AMD : PMD;
+        case 21:{
+            if(alt_held()){
+                param_active = PMS;
+            } else {
+                bool lfo_sync = minidexed->GetVoiceParameter(params[LFO_SYNC].idx, OP_CODE_GLOBAL, 0);
+                lfo_sync = !lfo_sync;
+                minidexed->SetVoiceParameter(params[KEY_SYNC].idx, lfo_sync, OP_CODE_GLOBAL, 0);
+            }
+            break;
+        }
+        case 7:{
+            struct param_t param = params[LFO_WAVE];
+            uint8_t lfo_wave = minidexed->GetVoiceParameter(param.idx, OP_CODE_GLOBAL, 0);
+            lfo_wave = lfo_wave < param.max ? lfo_wave + 1 : 0;
+            minidexed->SetVoiceParameter(param.idx, lfo_wave, OP_CODE_GLOBAL, 0);
+            break;
+        }
+        case 13:{
+            if(alt_held()){
+                struct param_t param = params[ALGO];
+                uint8_t algo = minidexed->GetVoiceParameter(param.idx, OP_CODE_GLOBAL, 0);
+                algo = algo < param.max ? algo + 1 : 0;
+                minidexed->SetVoiceParameter(param.idx, algo, OP_CODE_GLOBAL, 0);
+            } else {
+                op_active = op_active < 5 ? op_active + 1 : 0;
+            }
+            break;
+        }
+        case 6:{
+            struct param_t param = params[F_MODE];
+            uint8_t f_mode = minidexed->GetVoiceParameter(param.idx, op_active, 0);
+            f_mode = f_mode < param.max ? f_mode + 1 : 0;
+            minidexed->SetVoiceParameter(param.idx, f_mode, op_active, 0);
+            break;
+        }
+        case 23:
+            param_active = alt_held() ? LVL : R_SCALE;
+            break;
+        case 17:
+            param_active = alt_held() ? A_MOD : K_VEL;
+            break;
+        case 5:
+            param_active = TUNE;
+            break;
+        case 11:
+            param_active = alt_held() ? FINE : COARSE;
+            break;
+        case 10: {
+            struct param_t param = params[L_CURVE];
+            uint8_t l_curve = minidexed->GetVoiceParameter(param.idx, op_active, 0);
+            l_curve = l_curve < param.max ? l_curve + 1 : 0;
+            minidexed->SetVoiceParameter(param.idx, l_curve, op_active, 0);
+            break;
+        }
+        case 4: {
+            struct param_t param = params[R_CURVE];
+            uint8_t r_curve = minidexed->GetVoiceParameter(param.idx, op_active, 0);
+            r_curve = r_curve < param.max ? r_curve + 1 : 0;
+            minidexed->SetVoiceParameter(param.idx, r_curve, op_active, 0);
+            break;
+        }
+        case 16:
+            param_active = BRK_P;
+            break;
+        case 22:
+            param_active = alt_held() ? R_DEPTH : L_DEPTH;
+            break;
+        case 24:
+            // handle alt
+            break;
+        case 14:
+            param_active = alt_held() ? AMP_EG_RATE_1 : AMP_EG_LVL_1;
+            break;
+        case 8:
+            param_active = alt_held() ? AMP_EG_RATE_2 : AMP_EG_LVL_2;
+            break;
+        case 20:
+            param_active = alt_held() ? AMP_EG_RATE_3 : AMP_EG_LVL_3;
+            break;
+        case 2:
+            param_active = alt_held() ? AMP_EG_RATE_4 : AMP_EG_LVL_4;
+            break;
+        default: break;
+    }
+    // CLogger::Get ()->Write (FromButtons, LogDebug, "handle_button_press %d", num);
+}
+
+void process_buttons(void){
+    for (int i =0; i< NUM_BUTTONS; i++)
+    {
+        bool state = button_state[i];
+        unsigned int now = CTimer::GetClockTicks ();
+        if(button_pushes[i] == 0) // was not pushed
+        {
+            if(state == 0) // maybe pushed ( 0 is low so maybe pressed )
+            {
+                if( (now - button_time[i]) > BUTTON_DEBOUNCE_TIME ) // confirm pressed
+                {
+                    button_pushes[i] = 1;
+                    button_state[i] = 0;
+                    button_time[i] = now;
+                    if(i == BUTTON_NUM_ENCODER){
+                        CLogger::Get ()->Write (FromButtons, LogDebug, "encoder pushed");
+                    } else {
+                        CLogger::Get ()->Write (FromButtons, LogDebug, "button %d pushed", i);
+                        handle_button_press(i);
+                    }
+                }
+            }
+        }
+        
+        // check for releases
+        else if(button_pushes[i] == 1) // was pushed
+        {
+            if(state == 1) // maybe released ( 1 is high so released)
+            {
+                unsigned int now = CTimer::GetClockTicks ();
+                if( (now - button_time[i]) > BUTTON_DEBOUNCE_TIME ) // confirm released
+                {
+                    button_pushes[i] = 0;
+                    button_state[i] = 1;
+                    button_time[i] = now;
+                    if(i == BUTTON_NUM_ENCODER){
+                        CLogger::Get ()->Write (FromButtons, LogDebug, "encoder released");
+                    } else {
+                        CLogger::Get ()->Write (FromButtons, LogDebug, "button %d released", i);
+                    }
+                }
+            }
+        }
+    }
+}
+
+void scan_buttons(void){
+    CTimer* const pTimer = CTimer::Get();
+    for(u8 i=0; i<8; i++) // 8 pins per mux
+    {
+        // set the mux bits
+        mux_a0.Write(mux_code[i][0]);
+        mux_a1.Write(mux_code[i][1]);
+        mux_a2.Write(mux_code[i][2]);
+
+        pTimer->usDelay(5);
+        
+        // read the pins
+        button_state[i * 3 + 0] = mux_1.Read();
+        button_state[i * 3 + 1] = mux_2.Read();
+        button_state[i * 3 + 2] = mux_3.Read();
+    }
+    button_state[24] = button1.Read();
+    button_state[25] = button2.Read();
+    button_state[26] = button3.Read();
+    button_state[27] = button4.Read();
+    button_state[28] = button5.Read();
+    button_state[29] = button6.Read();
+}
+
+void buttons_init(CMiniDexed *_miniDexed){
+    minidexed = _miniDexed;
+}

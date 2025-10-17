@@ -40,16 +40,20 @@ const char WLANConfigFile[]   = "SD:wpa_supplicant.conf";
 LOGMODULE ("minidexed");
 
 CMiniDexed::CMiniDexed (CConfig *pConfig, CInterruptSystem *pInterrupt,
-			CGPIOManager *pGPIOManager, CI2CMaster *pI2CMaster, CSPIMaster *pSPIMaster, FATFS *pFileSystem)
+			CGPIOManager *pGPIOManager, 
+			// CI2CMaster *pI2CMaster, CSPIMaster *pSPIMaster, 
+			FATFS *pFileSystem)
 :
 #ifdef ARM_ALLOW_MULTI_CORE
 	CMultiCoreSupport (CMemorySystem::Get ()),
 #endif
 	m_pConfig (pConfig),
-	m_UI (this, pGPIOManager, pI2CMaster, pSPIMaster, pConfig),
+	m_UI (this, pGPIOManager, 
+		// pI2CMaster, pSPIMaster, 
+		pConfig),
 	m_PerformanceConfig (pFileSystem),
 	m_PCKeyboard (this, pConfig, &m_UI),
-	m_SerialMIDI (this, pInterrupt, pConfig, &m_UI),
+	// m_SerialMIDI (this, pInterrupt, pConfig, &m_UI),
 	m_bUseSerial (false),
 	m_bQuadDAC8Chan (false),
 	m_pSoundDevice (0),
@@ -191,18 +195,18 @@ CMiniDexed::CMiniDexed (CConfig *pConfig, CInterruptSystem *pInterrupt,
 		if (m_bQuadDAC8Chan) {
 			LOGNOTE ("Configured for Quad DAC 8-channel Mono audio");
 			m_pSoundDevice = new CI2SSoundBaseDevice (pInterrupt, pConfig->GetSampleRate (),
-								  pConfig->GetChunkSize (), false,
-								  pI2CMaster, pConfig->GetDACI2CAddress (),
-								  CI2SSoundBaseDevice::DeviceModeTXOnly,
-								  8);  // 8 channels - L+R x4 across 4 I2S lanes
+								  pConfig->GetChunkSize (), false);
+								//   pI2CMaster, pConfig->GetDACI2CAddress (),
+								//   CI2SSoundBaseDevice::DeviceModeTXOnly,
+								//   8);  // 8 channels - L+R x4 across 4 I2S lanes
 		}
 		else
 		{
 			m_pSoundDevice = new CI2SSoundBaseDevice (pInterrupt, pConfig->GetSampleRate (),
-								  pConfig->GetChunkSize (), false,
-								  pI2CMaster, pConfig->GetDACI2CAddress (),
-								  CI2SSoundBaseDevice::DeviceModeTXOnly,
-								  2);  // 2 channels - L+R
+								  pConfig->GetChunkSize (), false);
+								//   pI2CMaster, pConfig->GetDACI2CAddress (),
+								//   CI2SSoundBaseDevice::DeviceModeTXOnly,
+								//   2);  // 2 channels - L+R
 		}
 	}
 	else if (strcmp (pDeviceName, "hdmi") == 0)
@@ -259,6 +263,11 @@ CMiniDexed::CMiniDexed (CConfig *pConfig, CInterruptSystem *pInterrupt,
 	SetPerformanceSelectChannel(m_pConfig->GetPerformanceSelectChannel());
 		
 	SetParameter (ParameterPerformanceBank, 0);
+
+	// solo TG 0
+	for(int i=1; i<CConfig::AllToneGenerators; i++){
+		SetVolume (0, i);
+	}
 };
 
 CMiniDexed::~CMiniDexed (void)
@@ -283,12 +292,12 @@ bool CMiniDexed::Initialize (void)
 
 	m_SysExFileLoader.Load (m_pConfig->GetHeaderlessSysExVoices ());
 
-	if (m_SerialMIDI.Initialize ())
-	{
-		LOGNOTE ("Serial MIDI interface enabled");
+	// if (m_SerialMIDI.Initialize ())
+	// {
+	// 	LOGNOTE ("Serial MIDI interface enabled");
 
-		m_bUseSerial = true;
-	}
+	// 	m_bUseSerial = true;
+	// }
 	
 	if (m_pConfig->GetMIDIRXProgramChange())
 	{
@@ -336,6 +345,12 @@ bool CMiniDexed::Initialize (void)
 	{
 		SetMIDIChannel (CMIDIDevice::OmniMode, 0);
 	}
+
+	// solo TG 0
+	for (unsigned i = 1; i < m_nToneGenerators; i++){
+		SetVolume (0, i);
+	}
+	
 	
 	// setup and start the sound device
 	int Channels = 1;	// 16-bit Mono
@@ -381,6 +396,8 @@ bool CMiniDexed::Initialize (void)
 	return true;
 }
 
+static unsigned int last = 0;
+
 void CMiniDexed::Process (bool bPlugAndPlayUpdated)
 {
 	CScheduler* const pScheduler = CScheduler::Get();
@@ -400,10 +417,10 @@ void CMiniDexed::Process (bool bPlugAndPlayUpdated)
 
 	if (m_bUseSerial)
 	{
-		m_SerialMIDI.Process ();
+		// m_SerialMIDI.Process ();
 		pScheduler->Yield();
 	}
-
+	unsigned int now = CTimer::GetClockTicks ();
 	m_UI.Process ();
 
 	if (m_bSavePerformance)
@@ -667,7 +684,7 @@ void CMiniDexed::ProgramChange (unsigned nProgram, unsigned nTG)
 		// MIDI channel configured for this TG
 		if (m_nMIDIChannel[nTG] < CMIDIDevice::Channels)
 		{
-			m_SerialMIDI.SendSystemExclusiveVoice(nProgram, m_SerialMIDI.GetDeviceName(), 0, nTG);
+			// m_SerialMIDI.SendSystemExclusiveVoice(nProgram, m_SerialMIDI.GetDeviceName(), 0, nTG);
 		}
 	}
 
@@ -814,7 +831,7 @@ void CMiniDexed::SetMIDIChannel (uint8_t uchChannel, unsigned nTG)
 
 	if (m_bUseSerial)
 	{
-		m_SerialMIDI.SetChannel (uchChannel, nTG);
+		// m_SerialMIDI.SetChannel (uchChannel, nTG);
 	}
 	if (m_UDPMIDI)
 	{

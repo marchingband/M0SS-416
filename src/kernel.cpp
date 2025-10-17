@@ -24,6 +24,7 @@
 #include <assert.h>
 #include <circle/usb/usbhcidevice.h>
 #include "usbminidexedmidigadget.h"
+#include "rgb_led.h"
 
 #define NET_DEVICE_TYPE		NetDeviceTypeWLAN		// or: NetDeviceTypeWLAN
 
@@ -36,8 +37,8 @@ CKernel::CKernel (void)
 	CStdlibAppStdio ("minidexed"),
 	m_Config (&mFileSystem),
 	m_GPIOManager (&mInterrupt),
- 	m_I2CMaster (CMachineInfo::Get ()->GetDevice (DeviceI2CMaster), TRUE),
-	m_pSPIMaster (nullptr),
+ 	// m_I2CMaster (CMachineInfo::Get ()->GetDevice (DeviceI2CMaster), TRUE),
+	// m_pSPIMaster (nullptr),
 	m_pDexed (0)
 {
 	s_pThis = this;
@@ -64,38 +65,38 @@ bool CKernel::Initialize (void)
 		return FALSE;
 	}
 
-	if (!m_I2CMaster.Initialize ())
-	{
-		return FALSE;
-	}
+	// if (!m_I2CMaster.Initialize ())
+	// {
+	// 	return FALSE;
+	// }
 
 	m_Config.Load ();
 	
-	unsigned nSPIMaster = m_Config.GetSPIBus();
-	unsigned nSPIMode = m_Config.GetSPIMode();
-	unsigned long nSPIClock = 1000 * m_Config.GetSPIClockKHz();
-#if RASPPI<4
-	// By default older RPI versions use SPI 0.
-	// It is possible to build circle to support SPI 1 for
-	// devices that use the 40-pin header, but that isn't
-	// enabled at present...
-	if (nSPIMaster == 0)
-#else
-	// RPI 4+ has several possible SPI Bus Configurations.
-	// As mentioned above, SPI 1 is not built by default.
-	// See circle/include/circle/spimaster.h
-	if (nSPIMaster == 0 || nSPIMaster == 3 || nSPIMaster == 4 || nSPIMaster == 5 || nSPIMaster == 6)
-#endif
-	{
-		unsigned nCPHA = (nSPIMode & 1) ? 1 : 0;
-		unsigned nCPOL = (nSPIMode & 2) ? 1 : 0;
-		m_pSPIMaster = new CSPIMaster (nSPIClock, nCPOL, nCPHA, nSPIMaster);
-		if (!m_pSPIMaster->Initialize())
-		{
-			delete (m_pSPIMaster);
-			m_pSPIMaster = nullptr;
-		}
-	}
+// 	unsigned nSPIMaster = m_Config.GetSPIBus();
+// 	unsigned nSPIMode = m_Config.GetSPIMode();
+// 	unsigned long nSPIClock = 1000 * m_Config.GetSPIClockKHz();
+// #if RASPPI<4
+// 	// By default older RPI versions use SPI 0.
+// 	// It is possible to build circle to support SPI 1 for
+// 	// devices that use the 40-pin header, but that isn't
+// 	// enabled at present...
+// 	if (nSPIMaster == 0)
+// #else
+// 	// RPI 4+ has several possible SPI Bus Configurations.
+// 	// As mentioned above, SPI 1 is not built by default.
+// 	// See circle/include/circle/spimaster.h
+// 	if (nSPIMaster == 0 || nSPIMaster == 3 || nSPIMaster == 4 || nSPIMaster == 5 || nSPIMaster == 6)
+// #endif
+// 	{
+// 		unsigned nCPHA = (nSPIMode & 1) ? 1 : 0;
+// 		unsigned nCPOL = (nSPIMode & 2) ? 1 : 0;
+// 		m_pSPIMaster = new CSPIMaster (nSPIClock, nCPOL, nCPHA, nSPIMaster);
+// 		if (!m_pSPIMaster->Initialize())
+// 		{
+// 			delete (m_pSPIMaster);
+// 			m_pSPIMaster = nullptr;
+// 		}
+// 	}
 
 	bool bUSBGadgetMode = false;
 	if (m_Config.GetUSBGadget())
@@ -140,7 +141,8 @@ bool CKernel::Initialize (void)
 		return FALSE;
     }
 	
-	m_pDexed = new CMiniDexed (&m_Config, &mInterrupt, &m_GPIOManager, &m_I2CMaster, m_pSPIMaster,
+	m_pDexed = new CMiniDexed (&m_Config, &mInterrupt, &m_GPIOManager,
+		// &m_I2CMaster, m_pSPIMaster,
 				   &mFileSystem);
 	assert (m_pDexed);
 
@@ -162,10 +164,10 @@ CStdlibApp::TShutdownMode CKernel::Run (void)
 
 		m_pDexed->Process(bUpdated);
 
-		if (mbScreenAvailable)
-		{
-			mScreen.Update ();
-		}
+		// if (mbScreenAvailable)
+		// {
+			// mScreen.Update ();
+		// }
 
 		m_CPUThrottle.Update ();
 	}
