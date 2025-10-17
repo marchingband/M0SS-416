@@ -53,4 +53,4 @@ circle-stdlib
 Synth_Dexed
 
 # Build directories
-minidexed_*
+minidexed_*.DS_Store
