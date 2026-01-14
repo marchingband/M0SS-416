@@ -45,20 +45,31 @@ bool alt_held(){
 
 int param_active = PARAM_NONE;
 int op_active = 0;
+int ui_mode = UI_MODE_PLAY;
 
 void handle_encoder(bool up){
     // CLogger::Get ()->Write (FromButtons, LogDebug, "handle_encoder %s", up ? "up" : "down");
     static u64 last_encoder_click = 0;
-
-    struct param_t param = params[param_active];
-    uint8_t op_code = param.is_global ? OP_CODE_GLOBAL : op_active;
-    uint8_t val = minidexed->GetVoiceParameter(param.idx, op_code, 0);
-    if(up){
-        val += val < param.max;
-    } else {
-        val -= val > 0;
+    CLogger::Get ()->Write (FromButtons, LogDebug, "ui_mode is %d", ui_mode);
+    
+    if(ui_mode == UI_MODE_PLAY){
+        struct param_t param = params[param_active];
+        uint8_t op_code = param.is_global ? OP_CODE_GLOBAL : op_active;
+        uint8_t val = minidexed->GetVoiceParameter(param.idx, op_code, 0);
+        CLogger::Get ()->Write (FromButtons, LogDebug, "change param");
+        if(up){
+            val += val < param.max;
+        } else {
+            val -= val > 0;
+        }
+        minidexed->SetVoiceParameter(param.idx, val, op_code, 0);
+    } else if (ui_mode == UI_MODE_LOAD){
+        unsigned int id = minidexed->GetTGParameter(CMiniDexed::TGParameterProgram, 0);
+        unsigned int newId = up ? id + 1 : id - 1; // will underflow ok
+        minidexed->ProgramChange(newId, 0);
     }
-    minidexed->SetVoiceParameter(param.idx, val, op_code, 0);
+
+
     // u64 passed = now - last_encoder_click;
     // last_encoder_click = now;
     // int click_multiplier = passed > 100000 ? 1 : passed > 50000 ? 4 : passed > 10000 ? 10 : 30;
@@ -86,7 +97,7 @@ void handle_button_press(int num){
             if(alt_held()){
                 // save
             } else {
-                // load patch
+                // load
             }
             break;
         case 9:{
@@ -123,10 +134,11 @@ void handle_button_press(int num){
         }
         case 13:{
             if(alt_held()){
-                struct param_t param = params[ALGO];
-                uint8_t algo = minidexed->GetVoiceParameter(param.idx, OP_CODE_GLOBAL, 0);
-                algo = algo < param.max ? algo + 1 : 0;
-                minidexed->SetVoiceParameter(param.idx, algo, OP_CODE_GLOBAL, 0);
+                param_active = ALGO;
+                // struct param_t param = params[ALGO];
+                // uint8_t algo = minidexed->GetVoiceParameter(param.idx, OP_CODE_GLOBAL, 0);
+                // algo = algo < param.max ? algo + 1 : 0;
+                // minidexed->SetVoiceParameter(param.idx, algo, OP_CODE_GLOBAL, 0);
             } else {
                 op_active = op_active < 5 ? op_active + 1 : 0;
             }
@@ -187,6 +199,15 @@ void handle_button_press(int num){
             param_active = alt_held() ? AMP_EG_RATE_4 : AMP_EG_LVL_4;
             break;
         default: break;
+    }
+    if(num == 12){
+        ui_mode = UI_MODE_LOAD;
+        CLogger::Get ()->Write (FromButtons, LogDebug, "set UI_MODE_LOAD");
+    } else {
+        if(ui_mode != UI_MODE_PLAY){
+            CLogger::Get ()->Write (FromButtons, LogDebug, "set UI_MODE_PLAY");
+        }
+        ui_mode = UI_MODE_PLAY;
     }
     // CLogger::Get ()->Write (FromButtons, LogDebug, "handle_button_press %d", num);
 }

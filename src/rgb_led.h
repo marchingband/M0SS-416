@@ -12,9 +12,7 @@ struct Pixel {
     u8 blue;
 };
   
-
 bool led_init(CMiniDexed *_miniDexed);
 bool render_leds(void);
-void set_led_bar(float *val, float min, float max);
 
 #endif

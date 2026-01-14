@@ -10,6 +10,9 @@
 #define BUTTON_NUM_ENCODER 29
 #define OP_CODE_GLOBAL 6
 
+#define UI_MODE_PLAY 0
+#define UI_MODE_LOAD 1
+
 // global
 #define PEG_RATE_1 0
 #define PEG_RATE_2 1
@@ -58,7 +61,7 @@
 
 extern int param_active;
 extern int op_active;
-
+extern int ui_mode;
 
 struct param_t {
     u8 max;

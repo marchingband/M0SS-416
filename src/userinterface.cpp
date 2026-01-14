@@ -175,7 +175,7 @@ void CUserInterface::EncoderEventHandler (CKY040::TEvent Event)
 		handle_encoder(true);
 		break;
 		
-		case CKY040::EventCounterclockwise:
+	case CKY040::EventCounterclockwise:
 		handle_encoder(false);
 		break;
 

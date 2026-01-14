@@ -1,0 +1,5 @@
+baud rate is 115200
+
+compile:
+make
+copy /src/kernel8.img to SD
