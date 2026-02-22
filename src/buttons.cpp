@@ -64,9 +64,21 @@ void handle_encoder(bool up){
         }
         minidexed->SetVoiceParameter(param.idx, val, op_code, 0);
     } else if (ui_mode == UI_MODE_LOAD){
-        unsigned int id = minidexed->GetTGParameter(CMiniDexed::TGParameterProgram, 0);
-        unsigned int newId = up ? id + 1 : id - 1; // will underflow ok
-        minidexed->ProgramChange(newId, 0);
+        int program = minidexed->GetTGParameter(CMiniDexed::TGParameterProgram, 0);
+        int bank = minidexed->GetTGParameter(CMiniDexed::TGParameterVoiceBank, 0);
+        int index = bank * (int) CSysExFileLoader::VoicesPerBank + program;
+
+        if (up) {
+            index = (index + 1) % 100;
+        } else {
+            index = (index + 99) % 100;
+        }
+
+        bank = index / (int) CSysExFileLoader::VoicesPerBank;
+        program = index % (int) CSysExFileLoader::VoicesPerBank;
+
+        minidexed->SetTGParameter(CMiniDexed::TGParameterVoiceBank, bank, 0);
+        minidexed->SetTGParameter(CMiniDexed::TGParameterProgram, program, 0);
     }
 
 

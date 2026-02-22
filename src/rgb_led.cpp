@@ -139,10 +139,13 @@ bool render_leds(void){
         }
     } else if(ui_mode == UI_MODE_LOAD){
         unsigned actual_id = minidexed->GetActualPerformanceID ();
-        unsigned id = minidexed->GetTGParameter(CMiniDexed::TGParameterProgram, 0);
-        if(dly++ == 0){
-            CLogger::Get ()->Write (FromLED, LogDebug, "id is %d, actual_is is %d", id, actual_id);
-        }
+        unsigned bank = minidexed->GetTGParameter(CMiniDexed::TGParameterVoiceBank, 0);
+        unsigned program = minidexed->GetTGParameter(CMiniDexed::TGParameterProgram, 0);
+        unsigned id = bank * CSysExFileLoader::VoicesPerBank + program;
+        if (id > 99) id = 99;
+        // if(dly++ == 0){
+        //     CLogger::Get ()->Write (FromLED, LogDebug, "id is %d (bank=%d prog=%d), actual_is is %d", id, bank, program, actual_id);
+        // }
         set_number_display(id);
     }
 
