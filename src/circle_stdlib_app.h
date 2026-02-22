@@ -97,6 +97,7 @@ public:
                   mScreenUnbuffered (mOptions.GetWidth (), mOptions.GetHeight ()),
                   mScreen (&mScreenUnbuffered),
                   mbScreenAvailable (false),
+                  m_pSerial (nullptr),
                   mTimer (&mInterrupt),
                   mLogger (mOptions.GetLogLevel (), &mTimer)
         {
@@ -109,37 +110,52 @@ public:
                         return false;
                 }
 
-                mbScreenAvailable = mScreenUnbuffered.Initialize ();
-// #if 0
-                if (!mSerial.Initialize (115200))
-                {
-                        return false;
-                }
-                if (!mLogger.Initialize (&mSerial))
-                {
-                        return false;
-                }
-// #endif
-                // CDevice *pTarget =
-                //         mDeviceNameService.GetDevice (mOptions.GetLogDevice (), false);
-                // if (pTarget == 0)
-                // {
-                //         pTarget = &mScreen;
-                // }
+                const char *pScreenOpt = mOptions.GetAppOptionString ("screen", "off");
+                const bool bUseScreen = strcmp (pScreenOpt, "off") != 0;
 
-                // if (!mLogger.Initialize (pTarget))
-                // {
-                //         return false;
-                // }
+                mbScreenAvailable = bUseScreen ? mScreenUnbuffered.Initialize () : false;
+
+                const char *pSerialLog = mOptions.GetAppOptionString ("seriallog", "off");
+                bool bUseSerialLog = strcmp (pSerialLog, "off") != 0;
+
+                CDevice *pTarget = nullptr;
+                if (bUseSerialLog)
+                {
+                        m_pSerial = new CSerialDevice ();
+                        if (!m_pSerial || !m_pSerial->Initialize (115200))
+                        {
+                                return false;
+                        }
+                        pTarget = m_pSerial;
+                }
+                else
+                {
+                        pTarget = mDeviceNameService.GetDevice (mOptions.GetLogDevice (), false);
+                        if (pTarget == 0)
+                        {
+                                pTarget = bUseScreen ? static_cast<CDevice *> (&mScreen)
+                                                     : static_cast<CDevice *> (&mNullDevice);
+                        }
+                }
+
+                if (!mLogger.Initialize (pTarget))
+                {
+                        return false;
+                }
 
                 return mTimer.Initialize ();
         }
 
+        CSerialDevice *GetSerialDevice (void) const
+        {
+                return m_pSerial;
+        }
+
 protected:
         CScreenDevice   mScreenUnbuffered;
-        CSerialDevice   mSerial;
         CWriteBufferDevice mScreen;
         bool            mbScreenAvailable;
+        CSerialDevice   *m_pSerial;
         CTimer          mTimer;
         CLogger         mLogger;
 };
@@ -166,9 +182,15 @@ public:
                   mEMMC (&mInterrupt, &mTimer, &mActLED),
 #if !defined(__aarch64__) || !defined(LEAVE_QEMU_ON_HALT)
                   //mConsole (&mScreen, TRUE)
-                  mConsole (&mNullDevice, &mScreen)
+                  mConsole (&mNullDevice,
+                            strcmp (mOptions.GetAppOptionString ("screen", "off"), "off") == 0
+                                    ? static_cast<CDevice *> (&mNullDevice)
+                                    : static_cast<CDevice *> (&mScreen))
 #else
-                  mConsole (&mScreen)
+                  mConsole (&mNullDevice,
+                            strcmp (mOptions.GetAppOptionString ("screen", "off"), "off") == 0
+                                    ? static_cast<CDevice *> (&mNullDevice)
+                                    : static_cast<CDevice *> (&mScreen))
 #endif
         {
         }

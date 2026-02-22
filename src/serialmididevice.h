@@ -35,7 +35,8 @@ class CMiniDexed;
 class CSerialMIDIDevice : public CMIDIDevice
 {
 public:
-	CSerialMIDIDevice (CMiniDexed *pSynthesizer, CInterruptSystem *pInterrupt, CConfig *pConfig, CUserInterface *pUI);
+	CSerialMIDIDevice (CMiniDexed *pSynthesizer, CInterruptSystem *pInterrupt, CConfig *pConfig, CUserInterface *pUI,
+			  CSerialDevice *pSharedSerial = nullptr);
 	~CSerialMIDIDevice (void);
 
 	boolean Initialize (void);
@@ -47,12 +48,13 @@ public:
 private:
 	CConfig *m_pConfig;
 
-	CSerialDevice m_Serial;
+	CSerialDevice *m_pSerial;
+	bool m_bOwnSerial;
 	unsigned m_nSerialState;
 	unsigned m_nSysEx;
 	u8 m_SerialMessage[MAX_MIDI_MESSAGE];
 
-	CWriteBufferDevice m_SendBuffer;
+	CWriteBufferDevice *m_pSendBuffer;
 };
 
 #endif

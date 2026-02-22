@@ -60,7 +60,7 @@ public:
 	CMiniDexed (CConfig *pConfig, CInterruptSystem *pInterrupt,
 		    CGPIOManager *pGPIOManager, 
 			// CI2CMaster *pI2CMaster, CSPIMaster *pSPIMaster, 
-			FATFS *pFileSystem);
+			FATFS *pFileSystem, CSerialDevice *pSharedSerial = nullptr);
 	~CMiniDexed (void); // Add destructor
 
 	bool Initialize (void);
@@ -318,7 +318,7 @@ private:
 
 	CMIDIKeyboard *m_pMIDIKeyboard[CConfig::MaxUSBMIDIDevices];
 	CPCKeyboard m_PCKeyboard;
-	// CSerialMIDIDevice m_SerialMIDI;
+	CSerialMIDIDevice m_SerialMIDI;
 	bool m_bUseSerial;
 	bool m_bQuadDAC8Chan;
 

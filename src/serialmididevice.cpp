@@ -33,14 +33,23 @@ LOGMODULE("serialmididevice");
 #define SERIAL_MIDI_DEVICE 0
 
 CSerialMIDIDevice::CSerialMIDIDevice (CMiniDexed *pSynthesizer, CInterruptSystem *pInterrupt,
-				      CConfig *pConfig, CUserInterface *pUI)
+				      CConfig *pConfig, CUserInterface *pUI, CSerialDevice *pSharedSerial)
 :	CMIDIDevice (pSynthesizer, pConfig, pUI),
 	m_pConfig (pConfig),
-	m_Serial (pInterrupt, TRUE, SERIAL_MIDI_DEVICE),
+	m_pSerial (pSharedSerial),
+	m_bOwnSerial (pSharedSerial == nullptr),
 	m_nSerialState (0),
 	m_nSysEx (0),
-	m_SendBuffer (&m_Serial)
+	m_pSendBuffer (nullptr)
 {
+	if (m_bOwnSerial)
+	{
+		m_pSerial = new CSerialDevice (pInterrupt, TRUE, SERIAL_MIDI_DEVICE);
+	}
+	assert (m_pSerial);
+
+	m_pSendBuffer = new CWriteBufferDevice (m_pSerial);
+	assert (m_pSendBuffer);
 	AddDevice ("ttyS1");
 }
 
@@ -48,26 +57,36 @@ CSerialMIDIDevice::~CSerialMIDIDevice (void)
 
 {
 	m_nSerialState = 255;
+	delete m_pSendBuffer;
+	m_pSendBuffer = nullptr;
+	if (m_bOwnSerial)
+	{
+		delete m_pSerial;
+		m_pSerial = nullptr;
+	}
 }
 
 boolean CSerialMIDIDevice::Initialize (void)
 {
 	assert (m_pConfig);
-	boolean res = m_Serial.Initialize (m_pConfig->GetMIDIBaudRate ());
-	unsigned ser_options = m_Serial.GetOptions();
+	assert (m_pSerial);
+
+	// Always force MIDI baud so RX decoding is correct, even when UART is shared with logger.
+	boolean res = m_pSerial->Initialize (m_pConfig->GetMIDIBaudRate ());
+	unsigned ser_options = m_pSerial->GetOptions();
 	// Ensure CR->CRLF translation is disabled for MIDI links
 	ser_options &= ~(SERIAL_OPTION_ONLCR);
-	m_Serial.SetOptions(ser_options);
+	m_pSerial->SetOptions(ser_options);
 	return res;
 }
 
 void CSerialMIDIDevice::Process (void)
 {
-	m_SendBuffer.Update ();
+	m_pSendBuffer->Update ();
 
 	// Read serial MIDI data
 	u8 Buffer[100];
-	int nResult = m_Serial.Read (Buffer, sizeof Buffer);
+	int nResult = m_pSerial->Read (Buffer, sizeof Buffer);
 	if (nResult <= 0)
 	{
 		if(nResult!=0)
@@ -177,5 +196,5 @@ void CSerialMIDIDevice::Process (void)
 
 void CSerialMIDIDevice::Send (const u8 *pMessage, size_t nLength, unsigned nCable)
 {
-	m_SendBuffer.Write (pMessage, nLength);
+	m_pSendBuffer->Write (pMessage, nLength);
 }

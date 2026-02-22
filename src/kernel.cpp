@@ -143,7 +143,7 @@ bool CKernel::Initialize (void)
 	
 	m_pDexed = new CMiniDexed (&m_Config, &mInterrupt, &m_GPIOManager,
 		// &m_I2CMaster, m_pSPIMaster,
-				   &mFileSystem);
+				   &mFileSystem, GetSerialDevice ());
 	assert (m_pDexed);
 
 	if (!m_pDexed->Initialize ())

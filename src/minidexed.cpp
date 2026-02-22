@@ -42,7 +42,7 @@ LOGMODULE ("minidexed");
 CMiniDexed::CMiniDexed (CConfig *pConfig, CInterruptSystem *pInterrupt,
 			CGPIOManager *pGPIOManager, 
 			// CI2CMaster *pI2CMaster, CSPIMaster *pSPIMaster, 
-			FATFS *pFileSystem)
+			FATFS *pFileSystem, CSerialDevice *pSharedSerial)
 :
 #ifdef ARM_ALLOW_MULTI_CORE
 	CMultiCoreSupport (CMemorySystem::Get ()),
@@ -53,7 +53,7 @@ CMiniDexed::CMiniDexed (CConfig *pConfig, CInterruptSystem *pInterrupt,
 		pConfig),
 	m_PerformanceConfig (pFileSystem),
 	m_PCKeyboard (this, pConfig, &m_UI),
-	// m_SerialMIDI (this, pInterrupt, pConfig, &m_UI),
+	m_SerialMIDI (this, pInterrupt, pConfig, &m_UI, pSharedSerial),
 	m_bUseSerial (false),
 	m_bQuadDAC8Chan (false),
 	m_pSoundDevice (0),
@@ -292,12 +292,12 @@ bool CMiniDexed::Initialize (void)
 
 	m_SysExFileLoader.Load (m_pConfig->GetHeaderlessSysExVoices ());
 
-	// if (m_SerialMIDI.Initialize ())
-	// {
-	// 	LOGNOTE ("Serial MIDI interface enabled");
+	if (m_SerialMIDI.Initialize ())
+	{
+		LOGNOTE ("Serial MIDI interface enabled");
 
-	// 	m_bUseSerial = true;
-	// }
+		m_bUseSerial = true;
+	}
 	
 	if (m_pConfig->GetMIDIRXProgramChange())
 	{
@@ -417,7 +417,7 @@ void CMiniDexed::Process (bool bPlugAndPlayUpdated)
 
 	if (m_bUseSerial)
 	{
-		// m_SerialMIDI.Process ();
+		m_SerialMIDI.Process ();
 		pScheduler->Yield();
 	}
 	unsigned int now = CTimer::GetClockTicks ();
@@ -682,9 +682,9 @@ void CMiniDexed::ProgramChange (unsigned nProgram, unsigned nTG)
 	{
 		// Only do the voice dump back out over MIDI if we have a specific
 		// MIDI channel configured for this TG
-		if (m_nMIDIChannel[nTG] < CMIDIDevice::Channels)
+		if (m_bUseSerial && m_nMIDIChannel[nTG] < CMIDIDevice::Channels)
 		{
-			// m_SerialMIDI.SendSystemExclusiveVoice(nProgram, m_SerialMIDI.GetDeviceName(), 0, nTG);
+			m_SerialMIDI.SendSystemExclusiveVoice(nProgram, m_SerialMIDI.GetDeviceName(), 0, nTG);
 		}
 	}
 
@@ -831,7 +831,7 @@ void CMiniDexed::SetMIDIChannel (uint8_t uchChannel, unsigned nTG)
 
 	if (m_bUseSerial)
 	{
-		// m_SerialMIDI.SetChannel (uchChannel, nTG);
+		m_SerialMIDI.SetChannel (uchChannel, nTG);
 	}
 	if (m_UDPMIDI)
 	{
