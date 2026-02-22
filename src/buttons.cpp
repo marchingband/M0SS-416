@@ -115,6 +115,7 @@ void handle_button_press(int num){
             break;
         case 1:
             param_active = alt_held() ? AMD : PMD;
+            break;
         case 21:{
             if(alt_held()){
                 param_active = PMS;

@@ -1,4 +1,5 @@
-#include <WS28XX/ws28xxstripe.h>
+// #include <WS28XX/ws28xxstripe.h>
+#include <WS28XX/ws2812oversmi.h>
 #include <circle/logger.h>
 #include <circle/util.h>
 #include <circle/timer.h>
@@ -10,7 +11,8 @@
 
 static const char FromLED[] = "LED";
 
-CWS28XXStripe led_strip(SK6812, NUM_LED, 4000000, 0);
+// CWS28XXStripe led_strip(SK6812, NUM_LED, 4000000, 0);
+static CWS2812OverSMI *led_strip = nullptr;
 static CMiniDexed *minidexed = nullptr;
 
 static uint8_t dly = 0;
@@ -44,7 +46,8 @@ static struct Pixel Off = {
 };
 
 static void set_led(unsigned int idx, struct Pixel pixel){
-    led_strip.SetLED(idx, pixel.red, pixel.green, pixel.blue);
+    assert(led_strip != nullptr);
+    led_strip->SetLED(2, idx, pixel.red, pixel.green, pixel.blue);
 }
 
 static struct Pixel pixel_fade(float val){
@@ -143,18 +146,24 @@ bool render_leds(void){
         set_number_display(id);
     }
 
-    led_strip.m_SPIMaster.SetClock(6400000);
-    return led_strip.Update();
+    // led_strip.m_SPIMaster.SetClock(6400000);
+    led_strip->Update();
+    return true;
 }
 
 bool led_init(CMiniDexed *_miniDexed){
     minidexed = _miniDexed;
-    led_strip.Initialize();
+    // led_strip.Initialize();
+    if (led_strip == nullptr) {
+        led_strip = new CWS2812OverSMI(1 << 2, NUM_LED);
+        assert(led_strip != nullptr);
+    }
+
     for(int i=0; i<NUM_LED; i++){
         set_led(i, Off);
         // set_led(i, On); // for testing LEDs
     }
-    led_strip.m_SPIMaster.SetClock(6400000);
     // led_strip.m_SPIMaster.SetClock(4000000);
-    return led_strip.Update();
+    led_strip->Update();
+    return true;
 }
