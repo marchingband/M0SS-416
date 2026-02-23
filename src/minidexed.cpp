@@ -291,6 +291,10 @@ bool CMiniDexed::Initialize (void)
 	}
 
 	m_SysExFileLoader.Load (m_pConfig->GetHeaderlessSysExVoices ());
+	if (!m_UserVoiceStore.Initialize ())
+	{
+		LOGWARN ("User voice store unavailable");
+	}
 
 	if (m_SerialMIDI.Initialize ())
 	{
@@ -1280,7 +1284,47 @@ std::string CMiniDexed::GetVoiceName (unsigned nTG)
 	return Result;
 }
 
-#ifndef ARM_ALLOW_MULTI_CORE
+bool CMiniDexed::SaveUserSlot (unsigned nSlot, unsigned nTG)
+{
+	assert (nTG < CConfig::AllToneGenerators);
+	if (nTG >= m_nToneGenerators)
+	{
+		return false;
+	}
+
+	assert (m_pTG[nTG]);
+	m_pTG[nTG]->getVoiceData (m_nRawVoiceData);
+	return m_UserVoiceStore.SaveSlot (nSlot, m_nRawVoiceData);
+}
+
+bool CMiniDexed::LoadUserSlot (unsigned nSlot, unsigned nTG)
+{
+	assert (nTG < CConfig::AllToneGenerators);
+	if (nTG >= m_nToneGenerators)
+	{
+		return false;
+	}
+
+	uint8_t VoiceData[CUserVoiceStore::VoiceSize];
+	if (!m_UserVoiceStore.LoadSlot (nSlot, VoiceData))
+	{
+		// Empty slot load is intentionally a no-op.
+		return false;
+	}
+
+	assert (m_pTG[nTG]);
+	m_pTG[nTG]->loadVoiceParameters (VoiceData);
+	setOPMask (0b111111, nTG);
+	m_UI.ParameterChanged ();
+	return true;
+}
+
+bool CMiniDexed::IsUserSlotPopulated (unsigned nSlot) const
+{
+	return m_UserVoiceStore.IsSlotPopulated (nSlot);
+}
+
+	#ifndef ARM_ALLOW_MULTI_CORE
 
 void CMiniDexed::ProcessSound (void)
 {

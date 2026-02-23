@@ -25,6 +25,7 @@
 #include "userinterface.h"
 #include "sysexfileloader.h"
 #include "performanceconfig.h"
+#include "uservoicestore.h"
 #include "midikeyboard.h"
 #include "pckeyboard.h"
 #include "serialmididevice.h"
@@ -235,6 +236,9 @@ public:
 	uint8_t GetVoiceParameter (uint8_t uchOffset, unsigned nOP, unsigned nTG);
 
 	std::string GetVoiceName (unsigned nTG);
+	bool SaveUserSlot (unsigned nSlot, unsigned nTG = 0);
+	bool LoadUserSlot (unsigned nSlot, unsigned nTG = 0);
+	bool IsUserSlotPopulated (unsigned nSlot) const;
 
 	bool SavePerformance (void);
 	bool DoSavePerformance (void);
@@ -315,6 +319,7 @@ private:
 	CUserInterface m_UI;
 	CSysExFileLoader m_SysExFileLoader;
 	CPerformanceConfig m_PerformanceConfig;
+	CUserVoiceStore m_UserVoiceStore;
 
 	CMIDIKeyboard *m_pMIDIKeyboard[CConfig::MaxUSBMIDIDevices];
 	CPCKeyboard m_PCKeyboard;
