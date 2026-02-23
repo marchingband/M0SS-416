@@ -12,6 +12,10 @@
 
 #define UI_MODE_PLAY 0
 #define UI_MODE_LOAD 1
+#define UI_MODE_SAVE 2
+
+#define LOAD_SOURCE_PRESET 0
+#define LOAD_SOURCE_USERSLOT 1
 
 // global
 #define PEG_RATE_1 0
@@ -62,6 +66,9 @@
 extern int param_active;
 extern int op_active;
 extern int ui_mode;
+extern int load_source_mode;
+extern int load_preset_bank_display;
+extern int load_user_slot_selected;
 
 struct param_t {
     u8 max;
@@ -142,5 +149,6 @@ void scan_buttons(void);
 void process_buttons(void);
 void handle_encoder(bool up);
 void buttons_init(CMiniDexed *_miniDexed);
+void buttons_sysex_loaded(void);
 
 #endif

@@ -31,6 +31,7 @@
 #include <assert.h>
 #include "arm_float_to_q23.h"
 #include "arm_scale_zip_f32.h"
+#include "buttons.h"
 
 const char WLANFirmwarePath[] = "SD:firmware/";
 const char WLANConfigFile[]   = "SD:wpa_supplicant.conf";
@@ -291,6 +292,7 @@ bool CMiniDexed::Initialize (void)
 	}
 
 	m_SysExFileLoader.Load (m_pConfig->GetHeaderlessSysExVoices ());
+	buttons_sysex_loaded();
 	if (!m_UserVoiceStore.Initialize ())
 	{
 		LOGWARN ("User voice store unavailable");

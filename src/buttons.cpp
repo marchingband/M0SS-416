@@ -46,6 +46,125 @@ bool alt_held(){
 int param_active = PARAM_NONE;
 int op_active = 0;
 int ui_mode = UI_MODE_PLAY;
+int load_source_mode = LOAD_SOURCE_USERSLOT;
+int load_preset_bank_display = 1;
+int load_user_slot_selected = 0;
+
+static int s_PresetBanks[6] = {0, 1, 2, 3, 4, 5};
+static int s_PresetBankCount = 0;
+static int s_PresetBankPos = 0;
+
+static void refresh_preset_bank_cache(void)
+{
+    s_PresetBankCount = 0;
+    s_PresetBankPos = 0;
+    load_preset_bank_display = 1;
+
+    CSysExFileLoader *loader = minidexed->GetSysExFileLoader();
+    if (loader == nullptr) {
+        return;
+    }
+
+    const unsigned highest = loader->GetNumHighestBank();
+    for (unsigned b = 0; b <= highest && s_PresetBankCount < 6; b++) {
+        if (loader->IsValidBank(b)) {
+            s_PresetBanks[s_PresetBankCount++] = (int) b;
+        }
+    }
+
+    if (s_PresetBankCount > 0) {
+        int current_bank = minidexed->GetTGParameter(CMiniDexed::TGParameterVoiceBank, 0);
+        for (int i = 0; i < s_PresetBankCount; i++) {
+            if (s_PresetBanks[i] == current_bank) {
+                s_PresetBankPos = i;
+                break;
+            }
+        }
+        load_preset_bank_display = s_PresetBankPos + 1;
+    }
+
+}
+
+static bool has_populated_user_slots(void)
+{
+    for (unsigned s = 0; s < 100; s++) {
+        if (minidexed->IsUserSlotPopulated(s)) {
+            return true;
+        }
+    }
+    return false;
+}
+
+static int find_next_populated_user_slot(int from, bool up)
+{
+    if (up) {
+        for (int s = from + 1; s < 100; s++) {
+            if (minidexed->IsUserSlotPopulated((unsigned) s)) {
+                return s;
+            }
+        }
+    } else {
+        for (int s = from - 1; s >= 0; s--) {
+            if (minidexed->IsUserSlotPopulated((unsigned) s)) {
+                return s;
+            }
+        }
+    }
+    return -1;
+}
+
+static void align_preset_mode_selection(void)
+{
+    if (s_PresetBankCount <= 0) {
+        return;
+    }
+
+    int program = minidexed->GetTGParameter(CMiniDexed::TGParameterProgram, 0);
+    if (program < 0) program = 0;
+    if (program >= (int) CSysExFileLoader::VoicesPerBank) {
+        program = CSysExFileLoader::VoicesPerBank - 1;
+    }
+
+    minidexed->SetTGParameter(CMiniDexed::TGParameterVoiceBank, s_PresetBanks[s_PresetBankPos], 0);
+    minidexed->SetTGParameter(CMiniDexed::TGParameterProgram, program, 0);
+    load_preset_bank_display = s_PresetBankPos + 1;
+}
+
+static void enter_load_mode(void)
+{
+    ui_mode = UI_MODE_LOAD;
+
+    if (load_source_mode == LOAD_SOURCE_USERSLOT && !has_populated_user_slots()) {
+        load_source_mode = LOAD_SOURCE_PRESET;
+    }
+
+    if (load_source_mode == LOAD_SOURCE_PRESET) {
+        if (s_PresetBankCount > 0) {
+            int current_bank = minidexed->GetTGParameter(CMiniDexed::TGParameterVoiceBank, 0);
+            for (int i = 0; i < s_PresetBankCount; i++) {
+                if (s_PresetBanks[i] == current_bank) {
+                    s_PresetBankPos = i;
+                    break;
+                }
+            }
+            load_preset_bank_display = s_PresetBankPos + 1;
+        }
+    } else if (!minidexed->IsUserSlotPopulated((unsigned) load_user_slot_selected)) {
+        int first = find_next_populated_user_slot(load_user_slot_selected, true);
+        if (first >= 0) {
+            load_user_slot_selected = first;
+        }
+    }
+}
+
+static void handle_encoder_press(void)
+{
+    if (ui_mode == UI_MODE_SAVE) {
+        minidexed->SaveUserSlot((unsigned) load_user_slot_selected, 0);
+        ui_mode = UI_MODE_PLAY;
+        CLogger::Get ()->Write (FromButtons, LogDebug, "save slot %d and exit UI_MODE_SAVE", load_user_slot_selected);
+    }
+}
 
 void handle_encoder(bool up){
     // CLogger::Get ()->Write (FromButtons, LogDebug, "handle_encoder %s", up ? "up" : "down");
@@ -64,21 +183,66 @@ void handle_encoder(bool up){
         }
         minidexed->SetVoiceParameter(param.idx, val, op_code, 0);
     } else if (ui_mode == UI_MODE_LOAD){
-        int program = minidexed->GetTGParameter(CMiniDexed::TGParameterProgram, 0);
-        int bank = minidexed->GetTGParameter(CMiniDexed::TGParameterVoiceBank, 0);
-        int index = bank * (int) CSysExFileLoader::VoicesPerBank + program;
+        if (load_source_mode == LOAD_SOURCE_PRESET) {
+            if (s_PresetBankCount <= 0) {
+                return;
+            }
 
-        if (up) {
-            index = (index + 1) % 100;
+            int program = minidexed->GetTGParameter(CMiniDexed::TGParameterProgram, 0);
+            bool changed = false;
+            if (up) {
+                program++;
+                if (program >= (int) CSysExFileLoader::VoicesPerBank) {
+                    if (s_PresetBankPos < s_PresetBankCount - 1) {
+                        program = 0;
+                        s_PresetBankPos++;
+                        changed = true;
+                    } else {
+                        // already at last bank and last voice: no-op
+                        return;
+                    }
+                } else {
+                    changed = true;
+                }
+            } else {
+                program--;
+                if (program < 0) {
+                    if (s_PresetBankPos > 0) {
+                        program = (int) CSysExFileLoader::VoicesPerBank - 1;
+                        s_PresetBankPos--;
+                        changed = true;
+                    } else {
+                        // already at first bank and first voice: no-op
+                        return;
+                    }
+                } else {
+                    changed = true;
+                }
+            }
+
+            if (!changed) {
+                return;
+            }
+            minidexed->SetTGParameter(CMiniDexed::TGParameterVoiceBank, s_PresetBanks[s_PresetBankPos], 0);
+            minidexed->SetTGParameter(CMiniDexed::TGParameterProgram, program, 0);
+            load_preset_bank_display = s_PresetBankPos + 1;
         } else {
-            index = (index + 99) % 100;
+            int next = find_next_populated_user_slot(load_user_slot_selected, up);
+            if (next >= 0) {
+                load_user_slot_selected = next;
+                minidexed->LoadUserSlot((unsigned) load_user_slot_selected, 0);
+            }
         }
-
-        bank = index / (int) CSysExFileLoader::VoicesPerBank;
-        program = index % (int) CSysExFileLoader::VoicesPerBank;
-
-        minidexed->SetTGParameter(CMiniDexed::TGParameterVoiceBank, bank, 0);
-        minidexed->SetTGParameter(CMiniDexed::TGParameterProgram, program, 0);
+    } else if (ui_mode == UI_MODE_SAVE) {
+        if (up) {
+            if (load_user_slot_selected < 99) {
+                load_user_slot_selected++;
+            }
+        } else {
+            if (load_user_slot_selected > 0) {
+                load_user_slot_selected--;
+            }
+        }
     }
 
 
@@ -106,10 +270,38 @@ void handle_button_press(int num){
             param_active = FB;
             break;
         case 12:
-            if(alt_held()){
-                // save
+            if (ui_mode == UI_MODE_SAVE) {
+                ui_mode = UI_MODE_PLAY;
+                CLogger::Get ()->Write (FromButtons, LogDebug, "exit UI_MODE_SAVE");
+            } else if (alt_held()) {
+                ui_mode = UI_MODE_SAVE;
+                if (load_user_slot_selected < 0) {
+                    load_user_slot_selected = 0;
+                } else if (load_user_slot_selected > 99) {
+                    load_user_slot_selected = 99;
+                }
+                CLogger::Get ()->Write (FromButtons, LogDebug, "set UI_MODE_SAVE");
+            } else if (ui_mode != UI_MODE_LOAD) {
+                    enter_load_mode();
+                    CLogger::Get ()->Write (FromButtons, LogDebug, "set UI_MODE_LOAD");
             } else {
-                // load
+                    if (load_source_mode == LOAD_SOURCE_PRESET) {
+                        if (has_populated_user_slots()) {
+                            load_source_mode = LOAD_SOURCE_USERSLOT;
+                            if (!minidexed->IsUserSlotPopulated((unsigned) load_user_slot_selected)) {
+                                int first = find_next_populated_user_slot(load_user_slot_selected, true);
+                                if (first >= 0) {
+                                    load_user_slot_selected = first;
+                                }
+                            }
+                            minidexed->LoadUserSlot((unsigned) load_user_slot_selected, 0);
+                            CLogger::Get ()->Write (FromButtons, LogDebug, "load source USER SLOT");
+                        }
+                    } else {
+                        load_source_mode = LOAD_SOURCE_PRESET;
+                        align_preset_mode_selection();
+                        CLogger::Get ()->Write (FromButtons, LogDebug, "load source PRESET");
+                    }
             }
             break;
         case 9:{
@@ -213,10 +405,7 @@ void handle_button_press(int num){
             break;
         default: break;
     }
-    if(num == 12){
-        ui_mode = UI_MODE_LOAD;
-        CLogger::Get ()->Write (FromButtons, LogDebug, "set UI_MODE_LOAD");
-    } else {
+    if(num != 12){
         if(ui_mode != UI_MODE_PLAY){
             CLogger::Get ()->Write (FromButtons, LogDebug, "set UI_MODE_PLAY");
         }
@@ -241,6 +430,7 @@ void process_buttons(void){
                     button_time[i] = now;
                     if(i == BUTTON_NUM_ENCODER){
                         CLogger::Get ()->Write (FromButtons, LogDebug, "encoder pushed");
+                        handle_encoder_press();
                     } else {
                         CLogger::Get ()->Write (FromButtons, LogDebug, "button %d pushed", i);
                         handle_button_press(i);
@@ -297,4 +487,9 @@ void scan_buttons(void){
 
 void buttons_init(CMiniDexed *_miniDexed){
     minidexed = _miniDexed;
+}
+
+void buttons_sysex_loaded(void)
+{
+    refresh_preset_bank_cache();
 }

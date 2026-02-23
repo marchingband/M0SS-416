@@ -15,24 +15,22 @@ static const char FromLED[] = "LED";
 static CWS2812OverSMI *led_strip = nullptr;
 static CMiniDexed *minidexed = nullptr;
 
-static uint8_t dly = 0;
-
 LOGMODULE ("rgb");
 
 static struct Pixel Red = {
-    .red = 1, 
+    .red = 8, 
     .green = 0,
     .blue = 0
 };
 static struct Pixel Green = {
     .red = 0, 
-    .green = 1,
+    .green = 10,
     .blue = 0
 };
 static struct Pixel Blue = {
     .red = 0, 
     .green = 0,
-    .blue = 1
+    .blue = 12
 };
 static struct Pixel On = {
     .red = 4, 
@@ -44,6 +42,10 @@ static struct Pixel Off = {
     .green = 0,
     .blue = 0
 };
+static unsigned s_SaveBlinkCounter = 0;
+
+static const unsigned TensRowLEDs[10] = {43, 40, 39, 36, 35, 32, 31, 28, 27, 24};
+static const unsigned OnesRowLEDs[10] = {42, 41, 38, 37, 34, 33, 30, 29, 26, 25};
 
 static void set_led(unsigned int idx, struct Pixel pixel){
     assert(led_strip != nullptr);
@@ -59,43 +61,66 @@ static struct Pixel pixel_fade(float val){
     return pixel;
 }
 
-void set_number_display(uint8_t val){
+void set_number_display(uint8_t val, struct Pixel on_pixel){
     uint8_t tens = val / 10;
     uint8_t ones = val % 10;
     
-    set_led(24, tens >= 9 ? On : Off); // 90
-    set_led(25, ones >= 9 ? On : Off); // 9
-    set_led(26, ones >= 8 ? On : Off);
-    set_led(27, tens >= 8 ? On : Off);
-    set_led(28, tens >= 7 ? On : Off);
-    set_led(29, ones >= 7 ? On : Off);
-    set_led(30, ones >= 6 ? On : Off);
-    set_led(31, tens >= 6 ? On : Off);
-    set_led(32, tens >= 5 ? On : Off);
-    set_led(33, ones >= 5 ? On : Off);
-    set_led(34, ones >= 4 ? On : Off);
-    set_led(35, tens >= 4 ? On : Off);
-    set_led(36, tens >= 3 ? On : Off);
-    set_led(37, ones >= 3 ? On : Off);
-    set_led(38, ones >= 2 ? On : Off);
-    set_led(39, tens >= 2 ? On : Off);
-    set_led(40, tens >= 1 ? On : Off);
-    set_led(41, ones >= 1 ? On : Off);
-    set_led(42, ones >= 0 ? On : Off);
-    set_led(43, tens >= 0 ? On : Off);
+    set_led(24, tens >= 9 ? on_pixel : Off); // 90
+    set_led(25, ones >= 9 ? on_pixel : Off); // 9
+    set_led(26, ones >= 8 ? on_pixel : Off);
+    set_led(27, tens >= 8 ? on_pixel : Off);
+    set_led(28, tens >= 7 ? on_pixel : Off);
+    set_led(29, ones >= 7 ? on_pixel : Off);
+    set_led(30, ones >= 6 ? on_pixel : Off);
+    set_led(31, tens >= 6 ? on_pixel : Off);
+    set_led(32, tens >= 5 ? on_pixel : Off);
+    set_led(33, ones >= 5 ? on_pixel : Off);
+    set_led(34, ones >= 4 ? on_pixel : Off);
+    set_led(35, tens >= 4 ? on_pixel : Off);
+    set_led(36, tens >= 3 ? on_pixel : Off);
+    set_led(37, ones >= 3 ? on_pixel : Off);
+    set_led(38, ones >= 2 ? on_pixel : Off);
+    set_led(39, tens >= 2 ? on_pixel : Off);
+    set_led(40, tens >= 1 ? on_pixel : Off);
+    set_led(41, ones >= 1 ? on_pixel : Off);
+    set_led(42, ones >= 0 ? on_pixel : Off);
+    set_led(43, tens >= 0 ? on_pixel : Off);
+}
+
+static void set_tens_row(uint8_t tens, struct Pixel on_pixel)
+{
+    for (unsigned d = 0; d < 10; d++) {
+        set_led(TensRowLEDs[d], tens >= d ? on_pixel : Off);
+    }
+}
+
+static void set_ones_digit(uint8_t digit, struct Pixel pixel)
+{
+    if (digit < 10) {
+        set_led(OnesRowLEDs[digit], pixel);
+    }
 }
 
 bool render_leds(void){
-    
-    // operator
-    set_led(0, Off); // OP 8
-    set_led(1, Off); // OP 7
-    set_led(2, op_active == 5 ? On : Off); // OP 6
-    set_led(3, op_active == 4 ? On : Off); // OP 5
-    set_led(4, op_active == 3 ? On : Off); // OP 4
-    set_led(5, op_active == 2 ? On : Off); // OP 3
-    set_led(6, op_active == 1 ? On : Off); // OP 2
-    set_led(7, op_active == 0 ? On : Off); // OP 1
+    // operator row also acts as preset-bank indicator in preset load mode.
+    if (ui_mode == UI_MODE_LOAD && load_source_mode == LOAD_SOURCE_PRESET) {
+        for (unsigned i = 0; i < 8; i++) {
+            set_led(i, Off);
+        }
+        if (load_preset_bank_display >= 1 && load_preset_bank_display <= 6) {
+            // Match panel labels 1..6 (right-to-left across existing OP LEDs).
+            set_led(8 - (unsigned) load_preset_bank_display, Blue);
+        }
+    } else {
+        set_led(0, Off); // OP 8
+        set_led(1, Off); // OP 7
+        set_led(2, op_active == 5 ? On : Off); // OP 6
+        set_led(3, op_active == 4 ? On : Off); // OP 5
+        set_led(4, op_active == 3 ? On : Off); // OP 4
+        set_led(5, op_active == 2 ? On : Off); // OP 3
+        set_led(6, op_active == 1 ? On : Off); // OP 2
+        set_led(7, op_active == 0 ? On : Off); // OP 1
+    }
 
     // lfo waveform
     uint8_t lfo_wav = minidexed->GetVoiceParameter(params[LFO_WAVE].idx, OP_CODE_GLOBAL, 0);
@@ -135,18 +160,40 @@ bool render_leds(void){
         } else {
             param_t param = params[param_active];
             uint8_t val = minidexed->GetVoiceParameter(param.idx, param.is_global ? OP_CODE_GLOBAL : op_active, 0);
-            set_number_display(val);
+            set_number_display(val, On);
         }
     } else if(ui_mode == UI_MODE_LOAD){
-        unsigned actual_id = minidexed->GetActualPerformanceID ();
-        unsigned bank = minidexed->GetTGParameter(CMiniDexed::TGParameterVoiceBank, 0);
-        unsigned program = minidexed->GetTGParameter(CMiniDexed::TGParameterProgram, 0);
-        unsigned id = bank * CSysExFileLoader::VoicesPerBank + program;
-        if (id > 99) id = 99;
-        // if(dly++ == 0){
-        //     CLogger::Get ()->Write (FromLED, LogDebug, "id is %d (bank=%d prog=%d), actual_is is %d", id, bank, program, actual_id);
-        // }
-        set_number_display(id);
+        if (load_source_mode == LOAD_SOURCE_PRESET) {
+            unsigned program = minidexed->GetTGParameter(CMiniDexed::TGParameterProgram, 0);
+            if (program >= CSysExFileLoader::VoicesPerBank) {
+                program = CSysExFileLoader::VoicesPerBank - 1;
+            }
+            set_number_display((uint8_t) program, Blue);
+        } else {
+            set_number_display((uint8_t) load_user_slot_selected, Green);
+        }
+    } else if (ui_mode == UI_MODE_SAVE) {
+        int slot = load_user_slot_selected;
+        if (slot < 0) {
+            slot = 0;
+        } else if (slot > 99) {
+            slot = 99;
+        }
+
+        uint8_t tens = (uint8_t) (slot / 10);
+        uint8_t ones = (uint8_t) (slot % 10);
+        set_tens_row(tens, Green);
+
+        // Ones row shows occupancy for this decade.
+        for (uint8_t d = 0; d < 10; d++) {
+            unsigned nSlot = (unsigned) (tens * 10 + d);
+            set_ones_digit(d, minidexed->IsUserSlotPopulated(nSlot) ? Green : Off);
+        }
+
+        // Cursor blinks red when on; when off keep base occupancy color unchanged.
+        if (((s_SaveBlinkCounter++) % 100) < 50) {
+            set_ones_digit(ones, Red);
+        }
     }
 
     // led_strip.m_SPIMaster.SetClock(6400000);
