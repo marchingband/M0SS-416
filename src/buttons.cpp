@@ -49,6 +49,7 @@ int ui_mode = UI_MODE_PLAY;
 int load_source_mode = LOAD_SOURCE_USERSLOT;
 int load_preset_bank_display = 1;
 int load_user_slot_selected = 0;
+int load_user_slot_loaded = -1;
 
 static int s_PresetBanks[6] = {0, 1, 2, 3, 4, 5};
 static int s_PresetBankCount = 0;
@@ -230,7 +231,9 @@ void handle_encoder(bool up){
             int next = find_next_populated_user_slot(load_user_slot_selected, up);
             if (next >= 0) {
                 load_user_slot_selected = next;
-                minidexed->LoadUserSlot((unsigned) load_user_slot_selected, 0);
+                if (minidexed->LoadUserSlot((unsigned) load_user_slot_selected, 0)) {
+                    load_user_slot_loaded = load_user_slot_selected;
+                }
             }
         }
     } else if (ui_mode == UI_MODE_SAVE) {
@@ -294,7 +297,9 @@ void handle_button_press(int num){
                                     load_user_slot_selected = first;
                                 }
                             }
-                            minidexed->LoadUserSlot((unsigned) load_user_slot_selected, 0);
+                            if (minidexed->LoadUserSlot((unsigned) load_user_slot_selected, 0)) {
+                                load_user_slot_loaded = load_user_slot_selected;
+                            }
                             CLogger::Get ()->Write (FromButtons, LogDebug, "load source USER SLOT");
                         }
                     } else {
@@ -326,7 +331,7 @@ void handle_button_press(int num){
             } else {
                 bool lfo_sync = minidexed->GetVoiceParameter(params[LFO_SYNC].idx, OP_CODE_GLOBAL, 0);
                 lfo_sync = !lfo_sync;
-                minidexed->SetVoiceParameter(params[KEY_SYNC].idx, lfo_sync, OP_CODE_GLOBAL, 0);
+                minidexed->SetVoiceParameter(params[LFO_SYNC].idx, lfo_sync, OP_CODE_GLOBAL, 0);
             }
             break;
         }

@@ -43,6 +43,9 @@ static struct Pixel Off = {
     .blue = 0
 };
 static unsigned s_SaveBlinkCounter = 0;
+static int s_FlashColor = 0;   // 0=none, 1=green, 2=red
+static unsigned s_FlashCounter = 0;
+static const unsigned s_FlashPhaseTicks = 35;
 
 static const unsigned TensRowLEDs[10] = {43, 40, 39, 36, 35, 32, 31, 28, 27, 24};
 static const unsigned OnesRowLEDs[10] = {42, 41, 38, 37, 34, 33, 30, 29, 26, 25};
@@ -101,7 +104,35 @@ static void set_ones_digit(uint8_t digit, struct Pixel pixel)
     }
 }
 
+void led_request_flash_success(void)
+{
+    s_FlashColor = 1;
+    s_FlashCounter = 0;
+}
+
+void led_request_flash_failure(void)
+{
+    s_FlashColor = 2;
+    s_FlashCounter = 0;
+}
+
 bool render_leds(void){
+    if (s_FlashColor != 0) {
+        unsigned phase = s_FlashCounter / s_FlashPhaseTicks; // 0..3 = on/off/on/off
+        if (phase >= 4) {
+            s_FlashColor = 0;
+        } else {
+            bool bOn = (phase % 2) == 0;
+            struct Pixel flashPixel = (s_FlashColor == 1) ? Green : Red;
+            for (unsigned i = 0; i < NUM_LED; i++) {
+                set_led(i, bOn ? flashPixel : Off);
+            }
+            s_FlashCounter++;
+            led_strip->Update();
+            return true;
+        }
+    }
+
     // operator row also acts as preset-bank indicator in preset load mode.
     if (ui_mode == UI_MODE_LOAD && load_source_mode == LOAD_SOURCE_PRESET) {
         for (unsigned i = 0; i < 8; i++) {
@@ -190,8 +221,13 @@ bool render_leds(void){
             set_ones_digit(d, minidexed->IsUserSlotPopulated(nSlot) ? Green : Off);
         }
 
+        // Loaded user voice slot glows yellow when visible in this decade.
+        if (load_user_slot_loaded >= 0 && (load_user_slot_loaded / 10) == (int) tens) {
+            set_ones_digit((uint8_t) (load_user_slot_loaded % 10), On);
+        }
+
         // Cursor blinks red when on; when off keep base occupancy color unchanged.
-        if (((s_SaveBlinkCounter++) % 100) < 50) {
+        if (((s_SaveBlinkCounter++) % 300) < 150) {
             set_ones_digit(ones, Red);
         }
     }

@@ -3,3 +3,100 @@ baud rate is 115200
 compile:
 make
 copy /src/kernel8.img to SD
+
+
+
+performance.ini info:
+
+BankNumber#: selects voice bank ID for that TG.
+VoiceNumber#: selects voice index in that bank (1..32 user-facing).
+MIDIChannel#: input channel for that TG (1..16, 0=off, 255=omni).
+Volume#: TG output level.
+Pan#: stereo position (0=left, 64=center, 127=right).
+Detune#: fine pitch offset in cents (-99..99).
+Cutoff#: filter cutoff amount.
+Resonance#: filter resonance amount.
+NoteLimitLow#: lowest playable MIDI note for that TG.
+NoteLimitHigh#: highest playable MIDI note for that TG.
+NoteShift#: transpose shift in semitones (-24..24).
+ReverbSend#: how much of that TG is sent to reverb.
+PitchBendRange#: bend range in semitones.
+PitchBendStep#: bend step quantization.
+PortamentoMode#: portamento on/off style.
+PortamentoGlissando#: glide vs glissando behavior.
+PortamentoTime#: portamento speed/time.
+VoiceData#: full 156-byte voice override (space-separated hex).
+If filled, this voice data is loaded directly and overrides the audible patch content from BankNumber#/VoiceNumber#.
+MonoMode#: mono/poly mode for that TG.
+ModulationWheelRange#: depth of mod-wheel modulation.
+ModulationWheelTarget#: destination of mod-wheel modulation.
+FootControlRange#: depth of foot-controller modulation.
+FootControlTarget#: destination of foot-controller modulation.
+BreathControlRange#: depth of breath-controller modulation.
+BreathControlTarget#: destination of breath-controller modulation.
+AftertouchRange#: depth of aftertouch modulation.
+AftertouchTarget#: destination of aftertouch modulation.
+Global effects section:
+
+CompressorEnable: master compressor on/off.
+ReverbEnable: reverb on/off.
+ReverbSize: reverb room size.
+ReverbHighDamp: high-frequency damping.
+ReverbLowDamp: low-frequency damping.
+ReverbLowPass: low-pass filtering in reverb path.
+ReverbDiffusion: diffusion/density of reflections.
+ReverbLevel: overall wet reverb level.
+
+Implemented MIDI controls (current code):
+
+Channel Voice Messages
+
+Note On (0x9n):
+velocity >0: note on for matching TG channel.
+velocity 0: treated as note off.
+Note Off (0x8n): note off.
+Program Change (0xCn):
+if MIDIRXProgramChange=on and Performance Select Channel is disabled: changes voice/program for matching TG.
+if Performance Select Channel is enabled and channel matches it: changes performance instead.
+Pitch Bend (0xEn): applies pitch bend.
+Channel Aftertouch (0xDn): sets aftertouch value + refresh.
+Control Change (CC) per TG
+
+CC1 Modulation: mod wheel.
+CC2 Breath: breath controller.
+CC4 Foot Pedal: foot controller.
+CC5 Portamento Time: sets portamento time.
+CC7 Volume: TG volume.
+CC10 Pan: TG pan.
+CC11 Expression: TG expression (unless global-expression mode is enabled).
+CC0 Bank Select MSB: bank MSB.
+CC32 Bank Select LSB: bank LSB.
+CC64 Sustain: sustain pedal.
+CC65 Portamento: portamento mode on/off.
+CC66 Sostenuto: sostenuto on/off.
+CC69 Hold2: hold mode on/off.
+CC71 Resonance: filter resonance.
+CC74 Cutoff: filter cutoff.
+CC91 Reverb Send: reverb send.
+CC94 Detune: master tune mapping.
+CC120 All Sound Off: panic.
+CC123 All Notes Off: notes off (ignored in Omni mode, and also can be globally ignored by config).
+CC124 Omni Off: restores previous TG channel from Omni.
+CC125 Omni On: sets TG to Omni.
+CC126 Mono On: mono mode.
+CC127 Poly On: poly mode.
+
+Control Change (special/global behavior)
+Performance Select Channel (if configured): only CC0/CC32 used there for performance bank select.
+Global Expression Channel (if configured): CC11 applies expression to all TGs.
+System-level mapped CCs (only when TG count >= 8): configurable CC maps can control per-TG Volume/Pan/Detune across TG1..TG8.
+
+SysEx commands wired up:
+Yamaha/TX816-style set TG MIDI channel: F0 43 [tg] 04 01 [chan] F7.
+MIDI Universal Master Volume: F0 7F 7F 04 01 [LSB] [MSB] F7.
+DX7 voice dump request: 5-byte form with format 0x00 -> sends current voice dump.
+DX7 bank dump request: detected (0x09) but not implemented.
+DX7 one-voice bulk upload: supported; loads voice on success.
+DX7 bank bulk upload: parser recognizes it, but storage/apply is not implemented.
+DX7 voice parameter change SysEx: supported (writes individual voice data elements).
+DX7 “send voice N” request: supported (returns requested voice dump).

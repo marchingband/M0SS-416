@@ -69,6 +69,7 @@ extern int ui_mode;
 extern int load_source_mode;
 extern int load_preset_bank_display;
 extern int load_user_slot_selected;
+extern int load_user_slot_loaded;
 
 struct param_t {
     u8 max;

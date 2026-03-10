@@ -29,6 +29,7 @@
 #include <assert.h>
 #include "midi.h"
 #include "userinterface.h"
+#include "rgb_led.h"
 
 LOGMODULE ("mididevice");
 
@@ -777,12 +778,15 @@ void CMIDIDevice::HandleSystemExclusive(const uint8_t* pMessage, const size_t nL
       break;
     case -5:
       LOGERR("Not a SysEx voice bulk upload.");
+      led_request_flash_failure();
       break;
     case -6:
       LOGERR("Wrong length for SysEx voice bulk upload (not 155).");
+      led_request_flash_failure();
       break;
     case -7:
       LOGERR("Checksum error for one voice.");
+      led_request_flash_failure();
       break;
     case -8:
       LOGERR("Not a SysEx bank bulk upload.");
@@ -799,6 +803,7 @@ void CMIDIDevice::HandleSystemExclusive(const uint8_t* pMessage, const size_t nL
       // load sysex-data into voice memory
       LOGDBG("One Voice bulk upload");
       m_pSynthesizer->loadVoiceParameters(pMessage,nTG);
+      led_request_flash_success();
       break;
     case 200:
       LOGDBG("Bank bulk upload.");
