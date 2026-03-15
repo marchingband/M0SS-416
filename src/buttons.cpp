@@ -368,7 +368,14 @@ void handle_button_press(int num){
             param_active = alt_held() ? A_MOD : K_VEL;
             break;
         case 5:
-            param_active = TUNE;
+            if (alt_held()) {
+                struct param_t param = params[OP_ENABLE];
+                uint8_t op_enabled = minidexed->GetVoiceParameter(param.idx, op_active, 0);
+                op_enabled = op_enabled == 0 ? 1 : 0;
+                minidexed->SetVoiceParameter(param.idx, op_enabled, op_active, 0);
+            } else {
+                param_active = TUNE;
+            }
             break;
         case 11:
             param_active = alt_held() ? FINE : COARSE;

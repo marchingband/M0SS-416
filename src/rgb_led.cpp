@@ -145,12 +145,11 @@ bool render_leds(void){
     } else {
         set_led(0, Off); // OP 8
         set_led(1, Off); // OP 7
-        set_led(2, op_active == 5 ? On : Off); // OP 6
-        set_led(3, op_active == 4 ? On : Off); // OP 5
-        set_led(4, op_active == 3 ? On : Off); // OP 4
-        set_led(5, op_active == 2 ? On : Off); // OP 3
-        set_led(6, op_active == 1 ? On : Off); // OP 2
-        set_led(7, op_active == 0 ? On : Off); // OP 1
+        for (unsigned op = 0; op < 6; op++) {
+            uint8_t op_enabled = minidexed->GetVoiceParameter(params[OP_ENABLE].idx, op, 0);
+            struct Pixel op_pixel = (op_active == (int) op) ? On : (op_enabled ? Blue : Off);
+            set_led(7 - op, op_pixel); // OP1..OP6 map to LED7..LED2
+        }
     }
 
     // lfo waveform
@@ -170,17 +169,24 @@ bool render_leds(void){
     uint8_t f_mode = minidexed->GetVoiceParameter(params[F_MODE].idx, op_active, 0);
     set_led(15, pixel_fade(f_mode));
     
-    // curves
-    uint8_t l_curve = minidexed->GetVoiceParameter(params[L_CURVE].idx, op_active, 0);
-    uint8_t r_curve = minidexed->GetVoiceParameter(params[R_CURVE].idx, op_active, 0);
-    set_led(16, r_curve == 0 ? On : Off);
-    set_led(17, l_curve == 0 ? On : Off);
-    set_led(18, l_curve == 1 ? On : Off);
-    set_led(19, r_curve == 1 ? On : Off);
-    set_led(20, r_curve == 2 ? On : Off);
-    set_led(21, l_curve == 2 ? On : Off);
-    set_led(22, l_curve == 3 ? On : Off);
-    set_led(23, r_curve == 3 ? On : Off);
+    // curves (if selected operator is disabled, flood curve LEDs blue to indicate disable state)
+    uint8_t selected_op_enabled = minidexed->GetVoiceParameter(params[OP_ENABLE].idx, op_active, 0);
+    if (!selected_op_enabled) {
+        for (unsigned i = 16; i <= 23; i++) {
+            set_led(i, Blue);
+        }
+    } else {
+        uint8_t l_curve = minidexed->GetVoiceParameter(params[L_CURVE].idx, op_active, 0);
+        uint8_t r_curve = minidexed->GetVoiceParameter(params[R_CURVE].idx, op_active, 0);
+        set_led(16, r_curve == 0 ? On : Off);
+        set_led(17, l_curve == 0 ? On : Off);
+        set_led(18, l_curve == 1 ? On : Off);
+        set_led(19, r_curve == 1 ? On : Off);
+        set_led(20, r_curve == 2 ? On : Off);
+        set_led(21, l_curve == 2 ? On : Off);
+        set_led(22, l_curve == 3 ? On : Off);
+        set_led(23, r_curve == 3 ? On : Off);
+    }
 
     // led bars
     if(ui_mode == UI_MODE_PLAY){
