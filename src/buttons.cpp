@@ -173,16 +173,29 @@ void handle_encoder(bool up){
     CLogger::Get ()->Write (FromButtons, LogDebug, "ui_mode is %d", ui_mode);
     
     if(ui_mode == UI_MODE_PLAY){
-        struct param_t param = params[param_active];
-        uint8_t op_code = param.is_global ? OP_CODE_GLOBAL : op_active;
-        uint8_t val = minidexed->GetVoiceParameter(param.idx, op_code, 0);
-        CLogger::Get ()->Write (FromButtons, LogDebug, "change param");
-        if(up){
-            val += val < param.max;
+        if(param_active == PARAM_NONE){
+            return;
+        } else if(param_active == PARAM_VOLUME){
+            int val = minidexed->GetTGParameter(CMiniDexed::TGParameterVolume, 0);
+            if(up){
+                val += (val < 127);
+            } else {
+                val -= (val > 0);
+            }
+            minidexed->SetTGParameter(CMiniDexed::TGParameterVolume, val, 0);
+            return;
         } else {
-            val -= val > 0;
+            struct param_t param = params[param_active];
+            uint8_t op_code = param.is_global ? OP_CODE_GLOBAL : op_active;
+            uint8_t val = minidexed->GetVoiceParameter(param.idx, op_code, 0);
+            CLogger::Get ()->Write (FromButtons, LogDebug, "change param");
+            if(up){
+                val += val < param.max;
+            } else {
+                val -= val > 0;
+            }
+            minidexed->SetVoiceParameter(param.idx, val, op_code, 0);
         }
-        minidexed->SetVoiceParameter(param.idx, val, op_code, 0);
     } else if (ui_mode == UI_MODE_LOAD){
         if (load_source_mode == LOAD_SOURCE_PRESET) {
             if (s_PresetBankCount <= 0) {
@@ -257,22 +270,26 @@ void handle_encoder(bool up){
 
 void handle_button_press(int num){
     switch(num){
-        case 28:
+        case BUTTON_NUM_PEG_RATE_1:
             param_active = alt_held() ? PEG_RATE_1 : PEG_LVL_1;
             break;
-        case 18:
+        case BUTTON_NUM_PEG_RATE_2:
             param_active = alt_held() ? PEG_RATE_2 : PEG_LVL_2;
             break;
-        case 3:
+        case BUTTON_NUM_PEG_RATE_3:
             param_active = alt_held() ? PEG_RATE_3 : PEG_LVL_3;
             break;
-        case 15:
+        case BUTTON_NUM_PEG_RATE_4:
             param_active = alt_held() ? PEG_RATE_4 : PEG_LVL_4;
             break;
-        case 0:
-            param_active = FB;
+        case BUTTON_NUM_FB:
+            if(alt_held()){
+                param_active = PARAM_VOLUME;
+            } else {
+                param_active = FB;
+            }
             break;
-        case 12:
+        case BUTTON_NUM_PATCH:
             if (ui_mode == UI_MODE_SAVE) {
                 ui_mode = UI_MODE_PLAY;
                 CLogger::Get ()->Write (FromButtons, LogDebug, "exit UI_MODE_SAVE");
@@ -309,7 +326,7 @@ void handle_button_press(int num){
                     }
             }
             break;
-        case 9:{
+        case BUTTON_NUM_KEY_SYNC:{
             if(alt_held()){
                 param_active = TRANSPOSE;
             } else {
@@ -319,13 +336,13 @@ void handle_button_press(int num){
             }
             break;
         }
-        case 19:
+        case BUTTON_NUM_LFO_FRQ:
             param_active = alt_held() ? DLY : FRQ;
             break;
-        case 1:
+        case BUTTON_NUM_LFO_AMD:
             param_active = alt_held() ? AMD : PMD;
             break;
-        case 21:{
+        case BUTTON_NUM_LFO_SYNC:{
             if(alt_held()){
                 param_active = PMS;
             } else {
@@ -335,14 +352,14 @@ void handle_button_press(int num){
             }
             break;
         }
-        case 7:{
+        case BUTTON_NUM_LFO_WAV:{
             struct param_t param = params[LFO_WAVE];
             uint8_t lfo_wave = minidexed->GetVoiceParameter(param.idx, OP_CODE_GLOBAL, 0);
             lfo_wave = lfo_wave < param.max ? lfo_wave + 1 : 0;
             minidexed->SetVoiceParameter(param.idx, lfo_wave, OP_CODE_GLOBAL, 0);
             break;
         }
-        case 13:{
+        case BUTTON_NUM_OP:{
             if(alt_held()){
                 param_active = ALGO;
                 // struct param_t param = params[ALGO];
@@ -354,20 +371,20 @@ void handle_button_press(int num){
             }
             break;
         }
-        case 6:{
+        case BUTTON_NUM_FMODE:{
             struct param_t param = params[F_MODE];
             uint8_t f_mode = minidexed->GetVoiceParameter(param.idx, op_active, 0);
             f_mode = f_mode < param.max ? f_mode + 1 : 0;
             minidexed->SetVoiceParameter(param.idx, f_mode, op_active, 0);
             break;
         }
-        case 23:
+        case BUTTON_NUM_RSCALE:
             param_active = alt_held() ? LVL : R_SCALE;
             break;
-        case 17:
+        case BUTTON_NUM_KVEL:
             param_active = alt_held() ? A_MOD : K_VEL;
             break;
-        case 5:
+        case BUTTON_NUM_TUNE:
             if (alt_held()) {
                 struct param_t param = params[OP_ENABLE];
                 uint8_t op_enabled = minidexed->GetVoiceParameter(param.idx, op_active, 0);
@@ -377,47 +394,47 @@ void handle_button_press(int num){
                 param_active = TUNE;
             }
             break;
-        case 11:
+        case BUTTON_NUM_COARSE:
             param_active = alt_held() ? FINE : COARSE;
             break;
-        case 10: {
+        case BUTTON_NUM_LCURVE: {
             struct param_t param = params[L_CURVE];
             uint8_t l_curve = minidexed->GetVoiceParameter(param.idx, op_active, 0);
             l_curve = l_curve < param.max ? l_curve + 1 : 0;
             minidexed->SetVoiceParameter(param.idx, l_curve, op_active, 0);
             break;
         }
-        case 4: {
+        case BUTTON_NUM_RCURVE: {
             struct param_t param = params[R_CURVE];
             uint8_t r_curve = minidexed->GetVoiceParameter(param.idx, op_active, 0);
             r_curve = r_curve < param.max ? r_curve + 1 : 0;
             minidexed->SetVoiceParameter(param.idx, r_curve, op_active, 0);
             break;
         }
-        case 16:
+        case BUTTON_NUM_BRKP:
             param_active = BRK_P;
             break;
-        case 22:
+        case BUTTON_NUM_DPTHL:
             param_active = alt_held() ? R_DEPTH : L_DEPTH;
             break;
-        case 24:
+        case BUTTON_NUM_ALT:
             // handle alt
             break;
-        case 14:
+        case BUTTON_NUM_AEG_RATE_1:
             param_active = alt_held() ? AMP_EG_RATE_1 : AMP_EG_LVL_1;
             break;
-        case 8:
+        case BUTTON_NUM_AEG_RATE_2:
             param_active = alt_held() ? AMP_EG_RATE_2 : AMP_EG_LVL_2;
             break;
-        case 20:
+        case BUTTON_NUM_AEG_RATE_3:
             param_active = alt_held() ? AMP_EG_RATE_3 : AMP_EG_LVL_3;
             break;
-        case 2:
+        case BUTTON_NUM_AEG_RATE_4:
             param_active = alt_held() ? AMP_EG_RATE_4 : AMP_EG_LVL_4;
             break;
         default: break;
     }
-    if(num != 12){
+    if(num != BUTTON_NUM_PATCH){
         if(ui_mode != UI_MODE_PLAY){
             CLogger::Get ()->Write (FromButtons, LogDebug, "set UI_MODE_PLAY");
         }

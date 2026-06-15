@@ -6,8 +6,34 @@
 #define NUM_BUTTONS (24 + 6) // 24 in the mux, 5 direct to GPIO
 #define BUTTON_DEBOUNCE_TIME 50000 // 50 ms (tick perios is 10ms)
 
-#define BUTTON_NUM_ALT 24
-#define BUTTON_NUM_ENCODER 29
+#define BUTTON_NUM_ALT          25
+#define BUTTON_NUM_ENCODER      29
+#define BUTTON_NUM_PEG_RATE_1   26  // 28
+#define BUTTON_NUM_PEG_RATE_2   18  // 18
+#define BUTTON_NUM_PEG_RATE_3   3   // 3
+#define BUTTON_NUM_PEG_RATE_4   15  // 15
+#define BUTTON_NUM_FB           0   // 0
+#define BUTTON_NUM_PATCH        12  // 12
+#define BUTTON_NUM_KEY_SYNC     9   // 9
+#define BUTTON_NUM_LFO_FRQ      19  // 19
+#define BUTTON_NUM_LFO_AMD      1   // 1
+#define BUTTON_NUM_LFO_SYNC     21  // 21
+#define BUTTON_NUM_LFO_WAV      7   // 7
+#define BUTTON_NUM_OP           13  // 13
+#define BUTTON_NUM_FMODE        6   // 6
+#define BUTTON_NUM_RSCALE       23  // 23
+#define BUTTON_NUM_KVEL         17  // 17
+#define BUTTON_NUM_TUNE         5   // 5
+#define BUTTON_NUM_COARSE       11  // 11
+#define BUTTON_NUM_LCURVE       10  // 10
+#define BUTTON_NUM_RCURVE       4   // 4
+#define BUTTON_NUM_BRKP         16  // 16
+#define BUTTON_NUM_DPTHL        22  // 22
+#define BUTTON_NUM_AEG_RATE_1   14  // 14
+#define BUTTON_NUM_AEG_RATE_2   8   // 8
+#define BUTTON_NUM_AEG_RATE_3   20  // 20
+#define BUTTON_NUM_AEG_RATE_4   2   // 2
+
 #define OP_CODE_GLOBAL 6
 
 #define UI_MODE_PLAY 0
@@ -16,6 +42,9 @@
 
 #define LOAD_SOURCE_PRESET 0
 #define LOAD_SOURCE_USERSLOT 1
+
+#define PARAM_VOLUME -2
+#define PARAM_NONE -1
 
 // global
 #define PEG_RATE_1 0
@@ -61,7 +90,6 @@
 #define FINE 38
 #define TUNE 39
 #define OP_ENABLE 40
-#define PARAM_NONE 41
 
 extern int param_active;
 extern int op_active;

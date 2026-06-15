@@ -93,7 +93,7 @@ CMiniDexed::CMiniDexed (CConfig *pConfig, CInterruptSystem *pInterrupt,
 		m_nVoiceBankID[i] = 0;
 		m_nVoiceBankIDMSB[i] = 0;
 		m_nProgram[i] = 0;
-		m_nVolume[i] = 100;
+		m_nVolume[i] = 99;
 		m_nExpression[i] = 127;
 		m_nPan[i] = 64;
 		m_nMasterTune[i] = 0;

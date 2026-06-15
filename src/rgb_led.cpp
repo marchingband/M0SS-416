@@ -67,27 +67,28 @@ static struct Pixel pixel_fade(float val){
 void set_number_display(uint8_t val, struct Pixel on_pixel){
     uint8_t tens = val / 10;
     uint8_t ones = val % 10;
-    
-    set_led(24, tens >= 9 ? on_pixel : Off); // 90
-    set_led(25, ones >= 9 ? on_pixel : Off); // 9
-    set_led(26, ones >= 8 ? on_pixel : Off);
-    set_led(27, tens >= 8 ? on_pixel : Off);
-    set_led(28, tens >= 7 ? on_pixel : Off);
-    set_led(29, ones >= 7 ? on_pixel : Off);
-    set_led(30, ones >= 6 ? on_pixel : Off);
-    set_led(31, tens >= 6 ? on_pixel : Off);
-    set_led(32, tens >= 5 ? on_pixel : Off);
-    set_led(33, ones >= 5 ? on_pixel : Off);
-    set_led(34, ones >= 4 ? on_pixel : Off);
-    set_led(35, tens >= 4 ? on_pixel : Off);
-    set_led(36, tens >= 3 ? on_pixel : Off);
-    set_led(37, ones >= 3 ? on_pixel : Off);
-    set_led(38, ones >= 2 ? on_pixel : Off);
-    set_led(39, tens >= 2 ? on_pixel : Off);
-    set_led(40, tens >= 1 ? on_pixel : Off);
-    set_led(41, ones >= 1 ? on_pixel : Off);
-    set_led(42, ones >= 0 ? on_pixel : Off);
-    set_led(43, tens >= 0 ? on_pixel : Off);
+    uint8_t overflow_tens = tens > 9 ? tens - 9 : 0;
+
+    set_led(22, overflow_tens >= 10 ? Blue : (tens >= 9 ? on_pixel : Off)); // 90 / 190+
+    set_led(23, ones >= 9 ? on_pixel : Off); // 9
+    set_led(24, ones >= 8 ? on_pixel : Off);
+    set_led(25, overflow_tens >= 9 ? Blue : (tens >= 8 ? on_pixel : Off)); // 80 / 180+
+    set_led(26, overflow_tens >= 8 ? Blue : (tens >= 7 ? on_pixel : Off)); // 70 / 170+
+    set_led(27, ones >= 7 ? on_pixel : Off);
+    set_led(28, ones >= 6 ? on_pixel : Off);
+    set_led(29, overflow_tens >= 7 ? Blue : (tens >= 6 ? on_pixel : Off)); // 60 / 160+
+    set_led(30, overflow_tens >= 6 ? Blue : (tens >= 5 ? on_pixel : Off)); // 50 / 150+
+    set_led(31, ones >= 5 ? on_pixel : Off);
+    set_led(32, ones >= 4 ? on_pixel : Off);
+    set_led(33, overflow_tens >= 5 ? Blue : (tens >= 4 ? on_pixel : Off)); // 40 / 140+
+    set_led(34, overflow_tens >= 4 ? Blue : (tens >= 3 ? on_pixel : Off)); // 30 / 130+
+    set_led(35, ones >= 3 ? on_pixel : Off);
+    set_led(36, ones >= 2 ? on_pixel : Off);
+    set_led(37, overflow_tens >= 3 ? Blue : (tens >= 2 ? on_pixel : Off)); // 20 / 120+
+    set_led(38, overflow_tens >= 2 ? Blue : (tens >= 1 ? on_pixel : Off)); // 10 / 110+
+    set_led(39, ones >= 1 ? on_pixel : Off);
+    set_led(40, ones >= 0 ? on_pixel : Off);
+    set_led(41, overflow_tens >= 1 ? Blue : (tens >= 0 ? on_pixel : Off)); // 0 / 100+
 }
 
 static void set_tens_row(uint8_t tens, struct Pixel on_pixel)
@@ -135,65 +136,70 @@ bool render_leds(void){
 
     // operator row also acts as preset-bank indicator in preset load mode.
     if (ui_mode == UI_MODE_LOAD && load_source_mode == LOAD_SOURCE_PRESET) {
-        for (unsigned i = 0; i < 8; i++) {
+        for (unsigned i = 0; i < 6; i++) {
             set_led(i, Off);
         }
         if (load_preset_bank_display >= 1 && load_preset_bank_display <= 6) {
             // Match panel labels 1..6 (right-to-left across existing OP LEDs).
-            set_led(8 - (unsigned) load_preset_bank_display, Blue);
+            set_led(6 - (unsigned) load_preset_bank_display, Blue);
         }
     } else {
-        set_led(0, Off); // OP 8
-        set_led(1, Off); // OP 7
         for (unsigned op = 0; op < 6; op++) {
             uint8_t op_enabled = minidexed->GetVoiceParameter(params[OP_ENABLE].idx, op, 0);
             struct Pixel op_pixel = (op_active == (int) op) ? On : (op_enabled ? Blue : Off);
-            set_led(7 - op, op_pixel); // OP1..OP6 map to LED7..LED2
+            set_led(5 - op, op_pixel); // OP1..OP6 map to LED7..LED2
         }
     }
 
     // lfo waveform
     uint8_t lfo_wav = minidexed->GetVoiceParameter(params[LFO_WAVE].idx, OP_CODE_GLOBAL, 0);
-    set_led(8, lfo_wav == 0 ? On : Off);
-    set_led(9, lfo_wav == 1 ? On : Off);
-    set_led(10, lfo_wav == 2 ? On : Off);
-    set_led(11, lfo_wav == 3 ? On : Off);
-    set_led(12, lfo_wav == 4 ? On : Off);
-    set_led(13, lfo_wav == 5 ? On : Off);
+    set_led(6, lfo_wav == 0 ? On : Off);
+    set_led(7, lfo_wav == 1 ? On : Off);
+    set_led(8, lfo_wav == 2 ? On : Off);
+    set_led(9, lfo_wav == 3 ? On : Off);
+    set_led(10, lfo_wav == 4 ? On : Off);
+    set_led(11, lfo_wav == 5 ? On : Off);
     
+    // lfo-sync // bodged over in v0.2
+    // uint8_t lfo_sync = minidexed->GetVoiceParameter(params[LFO_SYNC].idx, OP_CODE_GLOBAL, 0);
+    // set_led(11, lfo_sync ? On : Off);
+
     // key-sync
     uint8_t key_sync = minidexed->GetVoiceParameter(params[KEY_SYNC].idx, OP_CODE_GLOBAL, 0);
-    set_led(14, key_sync ? On : Off);
+    set_led(12, key_sync ? On : Off);
     
     // f-mode
     uint8_t f_mode = minidexed->GetVoiceParameter(params[F_MODE].idx, op_active, 0);
-    set_led(15, pixel_fade(f_mode));
+    set_led(13, pixel_fade(f_mode));
     
     // curves (if selected operator is disabled, flood curve LEDs blue to indicate disable state)
     uint8_t selected_op_enabled = minidexed->GetVoiceParameter(params[OP_ENABLE].idx, op_active, 0);
     if (!selected_op_enabled) {
-        for (unsigned i = 16; i <= 23; i++) {
+        for (unsigned i = 14; i <= 21; i++) {
             set_led(i, Blue);
         }
     } else {
         uint8_t l_curve = minidexed->GetVoiceParameter(params[L_CURVE].idx, op_active, 0);
         uint8_t r_curve = minidexed->GetVoiceParameter(params[R_CURVE].idx, op_active, 0);
-        set_led(16, r_curve == 0 ? On : Off);
-        set_led(17, l_curve == 0 ? On : Off);
-        set_led(18, l_curve == 1 ? On : Off);
-        set_led(19, r_curve == 1 ? On : Off);
-        set_led(20, r_curve == 2 ? On : Off);
-        set_led(21, l_curve == 2 ? On : Off);
-        set_led(22, l_curve == 3 ? On : Off);
-        set_led(23, r_curve == 3 ? On : Off);
+        set_led(14, r_curve == 0 ? On : Off);
+        set_led(15, l_curve == 0 ? On : Off);
+        set_led(16, l_curve == 1 ? On : Off);
+        set_led(17, r_curve == 1 ? On : Off);
+        set_led(18, r_curve == 2 ? On : Off);
+        set_led(19, l_curve == 2 ? On : Off);
+        set_led(20, l_curve == 3 ? On : Off);
+        set_led(21, r_curve == 3 ? On : Off);
     }
 
     // led bars
     if(ui_mode == UI_MODE_PLAY){
         if(param_active == PARAM_NONE){
-            for(unsigned i = 24; i< NUM_LED; i++){
+            for(unsigned i = 22; i< NUM_LED; i++){
                 set_led(i, Off);
             }
+        } else if(param_active == PARAM_VOLUME) {
+            uint8_t val = (uint8_t) minidexed->GetTGParameter(CMiniDexed::TGParameterVolume, 0);
+            set_number_display(val, On);
         } else {
             param_t param = params[param_active];
             uint8_t val = minidexed->GetVoiceParameter(param.idx, param.is_global ? OP_CODE_GLOBAL : op_active, 0);
