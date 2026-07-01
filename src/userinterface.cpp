@@ -83,6 +83,7 @@ void CUserInterface::Process (void)
 	render_leds();
 	scan_buttons();
 	process_buttons();
+	process_pending_microtuning();
 	pTimer->usDelay(1000);
 }
 

@@ -33,7 +33,6 @@
 #define BUTTON_NUM_AEG_RATE_2   8   // 8
 #define BUTTON_NUM_AEG_RATE_3   20  // 20
 #define BUTTON_NUM_AEG_RATE_4   2   // 2
-
 #define OP_CODE_GLOBAL 6
 
 #define UI_MODE_PLAY 0
@@ -44,6 +43,7 @@
 #define LOAD_SOURCE_USERSLOT 1
 
 #define PARAM_VOLUME -2
+#define PARAM_MICROTUNING -3
 #define PARAM_NONE -1
 
 // global
@@ -176,6 +176,7 @@ const struct param_t params[] = {
 
 void scan_buttons(void);
 void process_buttons(void);
+void process_pending_microtuning(void);
 void handle_encoder(bool up);
 void buttons_init(CMiniDexed *_miniDexed);
 void buttons_sysex_loaded(void);

@@ -6,6 +6,7 @@
 
 #include "buttons.h"
 #include "minidexed.h"
+#include "rgb_led.h"
 
 static const char FromButtons[] = "buttons";
 
@@ -54,6 +55,7 @@ int load_user_slot_loaded = -1;
 static int s_PresetBanks[6] = {0, 1, 2, 3, 4, 5};
 static int s_PresetBankCount = 0;
 static int s_PresetBankPos = 0;
+static volatile int s_MicrotuningEncoderDelta = 0;
 
 static void refresh_preset_bank_cache(void)
 {
@@ -167,6 +169,26 @@ static void handle_encoder_press(void)
     }
 }
 
+void process_pending_microtuning(void)
+{
+    int delta = s_MicrotuningEncoderDelta;
+    s_MicrotuningEncoderDelta = 0;
+
+    while (delta != 0) {
+        bool up = delta > 0;
+        unsigned current = minidexed->GetMicrotuningScaleID();
+        unsigned next = minidexed->GetNextMicrotuningScaleID(up);
+        if (next == current) {
+            break;
+        }
+        if (!minidexed->SetMicrotuningScale(next)) {
+            led_request_flash_failure();
+            break;
+        }
+        delta += up ? -1 : 1;
+    }
+}
+
 void handle_encoder(bool up){
     // CLogger::Get ()->Write (FromButtons, LogDebug, "handle_encoder %s", up ? "up" : "down");
     static u64 last_encoder_click = 0;
@@ -174,6 +196,14 @@ void handle_encoder(bool up){
     
     if(ui_mode == UI_MODE_PLAY){
         if(param_active == PARAM_NONE){
+            return;
+        } else if(param_active == PARAM_MICROTUNING) {
+            int delta = s_MicrotuningEncoderDelta;
+            if (up && delta < 99) {
+                s_MicrotuningEncoderDelta = delta + 1;
+            } else if (!up && delta > -99) {
+                s_MicrotuningEncoderDelta = delta - 1;
+            }
             return;
         } else if(param_active == PARAM_VOLUME){
             int val = minidexed->GetTGParameter(CMiniDexed::TGParameterVolume, 0);
@@ -386,10 +416,7 @@ void handle_button_press(int num){
             break;
         case BUTTON_NUM_TUNE:
             if (alt_held()) {
-                struct param_t param = params[OP_ENABLE];
-                uint8_t op_enabled = minidexed->GetVoiceParameter(param.idx, op_active, 0);
-                op_enabled = op_enabled == 0 ? 1 : 0;
-                minidexed->SetVoiceParameter(param.idx, op_enabled, op_active, 0);
+                param_active = PARAM_MICROTUNING;
             } else {
                 param_active = TUNE;
             }

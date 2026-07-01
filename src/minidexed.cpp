@@ -52,6 +52,7 @@ CMiniDexed::CMiniDexed (CConfig *pConfig, CInterruptSystem *pInterrupt,
 	m_UI (this, pGPIOManager, 
 		// pI2CMaster, pSPIMaster, 
 		pConfig),
+	m_nMicrotuningScaleID(0),
 	m_PerformanceConfig (pFileSystem),
 	m_PCKeyboard (this, pConfig, &m_UI),
 	m_SerialMIDI (this, pInterrupt, pConfig, &m_UI, pSharedSerial),
@@ -293,6 +294,8 @@ bool CMiniDexed::Initialize (void)
 
 	m_SysExFileLoader.Load (m_pConfig->GetHeaderlessSysExVoices ());
 	buttons_sysex_loaded();
+	m_ScalaFileLoader.Load ();
+	SetMicrotuningScale (m_ScalaFileLoader.LoadSelectedID (), false);
 	if (!m_UserVoiceStore.Initialize ())
 	{
 		LOGWARN ("User voice store unavailable");
@@ -400,6 +403,43 @@ bool CMiniDexed::Initialize (void)
 #endif
 
 	return true;
+}
+
+bool CMiniDexed::SetMicrotuningScale (unsigned nScaleID, bool bPersist)
+{
+	if (!m_ScalaFileLoader.IsValidScale (nScaleID))
+	{
+		return false;
+	}
+
+	const int32_t *pTuningTable = m_ScalaFileLoader.GetTuningTable (nScaleID);
+	for (unsigned nTG = 0; nTG < m_nToneGenerators; nTG++)
+	{
+		assert (m_pTG[nTG]);
+		m_pTG[nTG]->InstallTuningTable (pTuningTable, nScaleID != 0);
+	}
+
+	m_nMicrotuningScaleID = nScaleID;
+	LOGNOTE ("Microtuning scale %02u: %s", nScaleID,
+		 m_ScalaFileLoader.GetDescription (nScaleID).c_str ());
+	m_UI.ParameterChanged ();
+
+	return !bPersist || m_ScalaFileLoader.SaveSelectedID (nScaleID);
+}
+
+unsigned CMiniDexed::GetMicrotuningScaleID (void) const
+{
+	return m_nMicrotuningScaleID;
+}
+
+unsigned CMiniDexed::GetNextMicrotuningScaleID (bool bUp) const
+{
+	return m_ScalaFileLoader.GetNextScale (m_nMicrotuningScaleID, bUp);
+}
+
+bool CMiniDexed::IsValidMicrotuningScale (unsigned nScaleID) const
+{
+	return m_ScalaFileLoader.IsValidScale (nScaleID);
 }
 
 static unsigned int last = 0;

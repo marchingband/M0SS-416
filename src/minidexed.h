@@ -24,6 +24,7 @@
 #include "config.h"
 #include "userinterface.h"
 #include "sysexfileloader.h"
+#include "scalafileloader.h"
 #include "performanceconfig.h"
 #include "uservoicestore.h"
 #include "midikeyboard.h"
@@ -74,6 +75,10 @@ public:
 
 	CSysExFileLoader *GetSysExFileLoader (void);
 	CPerformanceConfig *GetPerformanceConfig (void);
+	bool SetMicrotuningScale (unsigned nScaleID, bool bPersist = true);
+	unsigned GetMicrotuningScaleID (void) const;
+	unsigned GetNextMicrotuningScaleID (bool bUp) const;
+	bool IsValidMicrotuningScale (unsigned nScaleID) const;
 
 	void BankSelect    (unsigned nBank, unsigned nTG);
 	void BankSelectPerformance    (unsigned nBank);
@@ -318,6 +323,8 @@ private:
 
 	CUserInterface m_UI;
 	CSysExFileLoader m_SysExFileLoader;
+	CScalaFileLoader m_ScalaFileLoader;
+	unsigned m_nMicrotuningScaleID;
 	CPerformanceConfig m_PerformanceConfig;
 	CUserVoiceStore m_UserVoiceStore;
 

@@ -47,8 +47,8 @@ static int s_FlashColor = 0;   // 0=none, 1=green, 2=red
 static unsigned s_FlashCounter = 0;
 static const unsigned s_FlashPhaseTicks = 35;
 
-static const unsigned TensRowLEDs[10] = {43, 40, 39, 36, 35, 32, 31, 28, 27, 24};
-static const unsigned OnesRowLEDs[10] = {42, 41, 38, 37, 34, 33, 30, 29, 26, 25};
+static const unsigned TensRowLEDs[10] = {41, 38, 37, 34, 33, 30, 29, 26, 25, 22};
+static const unsigned OnesRowLEDs[10] = {40, 39, 36, 35, 32, 31, 28, 27, 24, 23};
 
 static void set_led(unsigned int idx, struct Pixel pixel){
     assert(led_strip != nullptr);
@@ -200,6 +200,8 @@ bool render_leds(void){
         } else if(param_active == PARAM_VOLUME) {
             uint8_t val = (uint8_t) minidexed->GetTGParameter(CMiniDexed::TGParameterVolume, 0);
             set_number_display(val, On);
+        } else if(param_active == PARAM_MICROTUNING) {
+            set_number_display((uint8_t) minidexed->GetMicrotuningScaleID(), Blue);
         } else {
             param_t param = params[param_active];
             uint8_t val = minidexed->GetVoiceParameter(param.idx, param.is_global ? OP_CODE_GLOBAL : op_active, 0);

@@ -45,6 +45,21 @@ public:
 		m_SpinLock.Release ();
 	}
 
+	void setVoiceDataElement (uint8_t address, uint8_t value)
+	{
+		m_SpinLock.Acquire ();
+		Dexed::setVoiceDataElement (address, value);
+		m_SpinLock.Release ();
+	}
+
+	void InstallTuningTable (const int32_t offsets[128], bool enabled)
+	{
+		m_SpinLock.Acquire ();
+		Dexed::panic ();
+		Dexed::setTuningTable (offsets, enabled);
+		m_SpinLock.Release ();
+	}
+
 	void keyup (int16_t pitch)
 	{
 		m_SpinLock.Acquire ();
