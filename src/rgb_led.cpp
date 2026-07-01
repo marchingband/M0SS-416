@@ -47,6 +47,11 @@ static int s_FlashColor = 0;   // 0=none, 1=green, 2=red
 static unsigned s_FlashCounter = 0;
 static const unsigned s_FlashPhaseTicks = 35;
 
+static const u64 SplashIntervalUs = 100000ULL;
+static u64 s_SplashLastUpdateUs = 0;
+static u32 s_SplashRNG = 1;
+static boolean s_SplashRunning = FALSE;
+
 static const unsigned TensRowLEDs[10] = {41, 38, 37, 34, 33, 30, 29, 26, 25, 22};
 static const unsigned OnesRowLEDs[10] = {40, 39, 36, 35, 32, 31, 28, 27, 24, 23};
 
@@ -62,6 +67,45 @@ static struct Pixel pixel_fade(float val){
         .blue = (u8)(50.0 * val)
     };
     return pixel;
+}
+
+static u32 splash_rand(void)
+{
+    s_SplashRNG = s_SplashRNG * 1664525U + 1013904223U;
+    return s_SplashRNG;
+}
+
+static void splash_tick(void)
+{
+    if (!s_SplashRunning || led_strip == nullptr) {
+        return;
+    }
+
+    u64 now_us = CTimer::GetClockTicks64();
+    if (now_us - s_SplashLastUpdateUs < SplashIntervalUs) {
+        return;
+    }
+    s_SplashLastUpdateUs = now_us;
+
+    for (unsigned i = 0; i < NUM_LED; i++) {
+        set_led(i, Off);
+    }
+
+    unsigned led = (unsigned) (splash_rand() % NUM_LED);
+    set_led(led, On);
+    led_strip->Update();
+}
+
+static void led_start_splash(void)
+{
+    if (s_SplashRunning) {
+        return;
+    }
+
+    CTimer::Get()->RegisterPeriodicHandler(splash_tick);
+    s_SplashRunning = TRUE;
+    s_SplashLastUpdateUs = CTimer::GetClockTicks64();
+    s_SplashRNG = (u32) s_SplashLastUpdateUs;
 }
 
 void set_number_display(uint8_t val, struct Pixel on_pixel){
@@ -252,7 +296,9 @@ bool render_leds(void){
 }
 
 bool led_init(CMiniDexed *_miniDexed){
-    minidexed = _miniDexed;
+    if (_miniDexed != nullptr) {
+        minidexed = _miniDexed;
+    }
     // led_strip.Initialize();
     if (led_strip == nullptr) {
         led_strip = new CWS2812OverSMI(1 << 2, NUM_LED);
@@ -265,5 +311,11 @@ bool led_init(CMiniDexed *_miniDexed){
     }
     // led_strip.m_SPIMaster.SetClock(4000000);
     led_strip->Update();
+    led_start_splash();
     return true;
+}
+
+void led_stop_splash(void)
+{
+    s_SplashRunning = FALSE;
 }

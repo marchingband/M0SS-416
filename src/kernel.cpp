@@ -58,6 +58,8 @@ bool CKernel::Initialize (void)
 		return FALSE;
 	}
 
+	led_init(nullptr);
+
 	mLogger.RegisterPanicHandler (PanicHandler);
 
 	if (!m_GPIOManager.Initialize ())
@@ -150,6 +152,8 @@ bool CKernel::Initialize (void)
 	{
 		return FALSE;
 	}
+
+	led_stop_splash();
 
 	return TRUE;
 }
