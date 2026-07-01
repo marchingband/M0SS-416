@@ -56,6 +56,27 @@ static int s_PresetBanks[6] = {0, 1, 2, 3, 4, 5};
 static int s_PresetBankCount = 0;
 static int s_PresetBankPos = 0;
 static volatile int s_MicrotuningEncoderDelta = 0;
+static bool s_EncoderMiddleCDown = false;
+
+static const int EncoderPreviewNote = 60; // Middle C
+static const uint8_t EncoderPreviewVelocity = 100;
+static const unsigned EncoderPreviewTG = 0;
+
+static void encoder_preview_note_on(void)
+{
+    if (minidexed != nullptr && !s_EncoderMiddleCDown) {
+        minidexed->keydown(EncoderPreviewNote, EncoderPreviewVelocity, EncoderPreviewTG);
+        s_EncoderMiddleCDown = true;
+    }
+}
+
+static void encoder_preview_note_off(void)
+{
+    if (minidexed != nullptr && s_EncoderMiddleCDown) {
+        minidexed->keyup(EncoderPreviewNote, EncoderPreviewTG);
+        s_EncoderMiddleCDown = false;
+    }
+}
 
 static void refresh_preset_bank_cache(void)
 {
@@ -160,13 +181,16 @@ static void enter_load_mode(void)
     }
 }
 
-static void handle_encoder_press(void)
+static bool handle_encoder_press(void)
 {
     if (ui_mode == UI_MODE_SAVE) {
         minidexed->SaveUserSlot((unsigned) load_user_slot_selected, 0);
         ui_mode = UI_MODE_PLAY;
         CLogger::Get ()->Write (FromButtons, LogDebug, "save slot %d and exit UI_MODE_SAVE", load_user_slot_selected);
+        return true;
     }
+
+    return false;
 }
 
 void process_pending_microtuning(void)
@@ -486,7 +510,9 @@ void process_buttons(void){
                     button_time[i] = now;
                     if(i == BUTTON_NUM_ENCODER){
                         CLogger::Get ()->Write (FromButtons, LogDebug, "encoder pushed");
-                        handle_encoder_press();
+                        if (!handle_encoder_press()) {
+                            encoder_preview_note_on();
+                        }
                     } else {
                         CLogger::Get ()->Write (FromButtons, LogDebug, "button %d pushed", i);
                         handle_button_press(i);
@@ -508,6 +534,7 @@ void process_buttons(void){
                     button_time[i] = now;
                     if(i == BUTTON_NUM_ENCODER){
                         CLogger::Get ()->Write (FromButtons, LogDebug, "encoder released");
+                        encoder_preview_note_off();
                     } else {
                         CLogger::Get ()->Write (FromButtons, LogDebug, "button %d released", i);
                     }
