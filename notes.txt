@@ -1,0 +1,25 @@
+TODO
+reverb controls
+midi chan
+midi learn
+save last patch/user in M0SS_config.txt
+
+EG 	= envelope generator
+LVL 	= level
+VOL 	= global volume
+LIB 	= bank library
+USER 	= user patches
+MT-S 	= microtuning scale
+TRPS 	= transpose
+FRQ 	= frequency
+PMD 	= pitch modulation depth
+AMD 	= amplitude modulation depth
+DLY 	= delay
+PMS 	= pitch modulation scaling
+TRI 	= triangle wave
+SW+ 	= sawtooth wave rising
+SW- 	= sawtooth wave falling
+SQR 	= square wave
+SIN 	= sine wave
+SH 	    = sample and hold (random wave)
+OP 	    = operator

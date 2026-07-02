@@ -32,6 +32,7 @@
 #include "arm_float_to_q23.h"
 #include "arm_scale_zip_f32.h"
 #include "buttons.h"
+#include "ccmap.h"
 
 const char WLANFirmwarePath[] = "SD:firmware/";
 const char WLANConfigFile[]   = "SD:wpa_supplicant.conf";
@@ -291,6 +292,7 @@ bool CMiniDexed::Initialize (void)
 	{
 		return false;
 	}
+	ccmap_init(this);
 
 	m_SysExFileLoader.Load (m_pConfig->GetHeaderlessSysExVoices ());
 	buttons_sysex_loaded();

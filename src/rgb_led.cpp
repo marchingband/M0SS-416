@@ -8,6 +8,7 @@
 #include "minidexed.h"
 #include "rgb_led.h"
 #include "buttons.h"
+#include "ccmap.h"
 
 static const char FromLED[] = "LED";
 
@@ -31,6 +32,16 @@ static struct Pixel Blue = {
     .red = 0, 
     .green = 0,
     .blue = 12
+};
+static struct Pixel LightBlue = {
+    .red = 1,
+    .green = 7,
+    .blue = 12
+};
+static struct Pixel LightPink = {
+    .red = 12,
+    .green = 2,
+    .blue = 8
 };
 static struct Pixel On = {
     .red = 4, 
@@ -176,6 +187,15 @@ bool render_leds(void){
             led_strip->Update();
             return true;
         }
+    }
+
+    if (ccmap_is_waiting_for_parameter() || ccmap_is_waiting_for_cc()) {
+        struct Pixel learnPixel = ccmap_is_waiting_for_parameter() ? LightBlue : LightPink;
+        for (unsigned i = 0; i < NUM_LED; i++) {
+            set_led(i, learnPixel);
+        }
+        led_strip->Update();
+        return true;
     }
 
     // operator row also acts as preset-bank indicator in preset load mode.

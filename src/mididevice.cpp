@@ -30,6 +30,7 @@
 #include "midi.h"
 #include "userinterface.h"
 #include "rgb_led.h"
+#include "ccmap.h"
 
 LOGMODULE ("mididevice");
 
@@ -208,6 +209,15 @@ void CMIDIDevice::MIDIMessageHandler (const u8 *pMessage, size_t nLength, unsign
 		return;
 	}
 
+	if (nLength == 3 && (pMessage[0] >> 4) == MIDI_CONTROL_CHANGE)
+	{
+		if (ccmap_is_learning())
+		{
+			ccmap_capture_learn_cc(pMessage[1]);
+			return;
+		}
+	}
+
 	m_MIDISpinLock.Acquire ();
 
 	u8 ucStatus  = pMessage[0];
@@ -268,43 +278,14 @@ void CMIDIDevice::MIDIMessageHandler (const u8 *pMessage, size_t nLength, unsign
 	{
 		// Perform any MiniDexed level MIDI handling before specific Tone Generators
 		unsigned nPerfCh = m_pSynthesizer->GetPerformanceSelectChannel();
+		bool bGlobalCCHandled = false;
 		switch (ucType)
 		{
 		case MIDI_CONTROL_CHANGE:
-			// Check for performance PC messages
-			if (nPerfCh != Disabled)
-			{
-				if ((ucChannel == nPerfCh) || (nPerfCh == OmniMode))
-				{
-					if (pMessage[1] == MIDI_CC_BANK_SELECT_MSB)
-					{
-						m_pSynthesizer->BankSelectMSBPerformance (pMessage[2]);
-					}
-					else if (pMessage[1] == MIDI_CC_BANK_SELECT_LSB)
-					{
-						m_pSynthesizer->BankSelectLSBPerformance (pMessage[2]);
-					}
-					else
-					{
-						// Ignore any other CC messages at this time
-						LOGNOTE("Ignoring CC %d (%d) on Performance Select Channel %d\n", pMessage[1], pMessage[2], nPerfCh);
-					}
-				}
-			}
-			if (m_nMIDIGlobalExpression != Disabled)
-			{
-				// Expression is global so check for expression MIDI channel
-				// NB: OMNI not supported
-				if (ucChannel == m_nMIDIGlobalExpression) {
-					// Send to all TGs regardless of their own channel
-					for (unsigned nTG = 0; nTG < m_pConfig->GetToneGenerators(); nTG++) {
-						m_pSynthesizer->SetExpression (pMessage[2], nTG);
-					}
-				}
-			}
 			if (nLength == 3)
 			{
 				m_pUI->UIMIDICmdHandler (ucChannel, ucType, pMessage[1], pMessage[2]);
+				bGlobalCCHandled = ccmap_apply_global_cc(pMessage[1], pMessage[2], ucChannel);
 			}
 			break;
 
@@ -334,8 +315,6 @@ void CMIDIDevice::MIDIMessageHandler (const u8 *pMessage, size_t nLength, unsign
 		}
 
 		// Process MIDI for each active Tone Generator
-		bool bSystemCCHandled = false;
-		bool bSystemCCChecked = false;
 		if (ucStatus == MIDI_SYSTEM_EXCLUSIVE_BEGIN) {
 			uint8_t ucSysExChannel = (pMessage[2] & 0x0F);
 			for (unsigned nTG = 0; nTG < m_pConfig->GetToneGenerators(); nTG++) {
@@ -459,7 +438,7 @@ void CMIDIDevice::MIDIMessageHandler (const u8 *pMessage, size_t nLength, unsign
 				}
 			}
 		} else {
-			for (unsigned nTG = 0; nTG < m_pConfig->GetToneGenerators() && !bSystemCCHandled; nTG++) {
+			for (unsigned nTG = 0; nTG < m_pConfig->GetToneGenerators(); nTG++) {
 				if (   m_ChannelMap[nTG] == ucChannel
 				    || m_ChannelMap[nTG] == OmniMode) {
 					switch (ucType)
@@ -504,145 +483,10 @@ void CMIDIDevice::MIDIMessageHandler (const u8 *pMessage, size_t nLength, unsign
 						{
 							break;
 						}
-		
-						switch (pMessage[1])
+						if (!bGlobalCCHandled)
 						{
-						case MIDI_CC_MODULATION:
-							m_pSynthesizer->setModWheel (pMessage[2], nTG);
-							m_pSynthesizer->ControllersRefresh (nTG);
-							break;
-								
-						case MIDI_CC_FOOT_PEDAL:
-							m_pSynthesizer->setFootController (pMessage[2], nTG);
-							m_pSynthesizer->ControllersRefresh (nTG);
-							break;
-
-						case MIDI_CC_PORTAMENTO_TIME:
-							m_pSynthesizer->setPortamentoTime (maplong (pMessage[2], 0, 127, 0, 99), nTG);
-							break;
-
-						case MIDI_CC_BREATH_CONTROLLER:
-							m_pSynthesizer->setBreathController (pMessage[2], nTG);
-							m_pSynthesizer->ControllersRefresh (nTG);
-							break;
-								
-						case MIDI_CC_VOLUME:
-							m_pSynthesizer->SetVolume (pMessage[2], nTG);
-							break;
-		
-						case MIDI_CC_PAN_POSITION:
-							m_pSynthesizer->SetPan (pMessage[2], nTG);
-							break;
-		
-						case MIDI_CC_EXPRESSION:
-							if (m_nMIDIGlobalExpression == Disabled) {
-								// Expression is per channel only
-								m_pSynthesizer->SetExpression (pMessage[2], nTG);
-							}
-							break;
-		
-						case MIDI_CC_BANK_SELECT_MSB:
-							m_pSynthesizer->BankSelectMSB (pMessage[2], nTG);
-							break;
-		
-						case MIDI_CC_BANK_SELECT_LSB:
-							m_pSynthesizer->BankSelectLSB (pMessage[2], nTG);
-							break;
-		
-						case MIDI_CC_SUSTAIN:
-							m_pSynthesizer->setSustain (pMessage[2] >= 64, nTG);
-							break;
-
-						case MIDI_CC_SOSTENUTO:
-							m_pSynthesizer->setSostenuto (pMessage[2] >= 64, nTG);
-							break;
-
-						case MIDI_CC_PORTAMENTO:
-							m_pSynthesizer->setPortamentoMode (pMessage[2] >= 64, nTG);
-							break;
-
-						case MIDI_CC_HOLD2:
-							m_pSynthesizer->setHoldMode (pMessage[2] >= 64, nTG);
-							break;
-
-						case MIDI_CC_RESONANCE:
-							m_pSynthesizer->SetResonance (maplong (pMessage[2], 0, 127, 0, 99), nTG);
-							break;
-							
-						case MIDI_CC_FREQUENCY_CUTOFF:
-							m_pSynthesizer->SetCutoff (maplong (pMessage[2], 0, 127, 0, 99), nTG);
-							break;
-		
-						case MIDI_CC_REVERB_LEVEL:
-							m_pSynthesizer->SetReverbSend (maplong (pMessage[2], 0, 127, 0, 99), nTG);
-							break;
-		
-						case MIDI_CC_DETUNE_LEVEL:
-							if (pMessage[2] == 0)
-							{
-								// 0 to 127, with 0 being no detune effect applied at all
-								m_pSynthesizer->SetMasterTune (0, nTG);
-							}
-							else
-							{
-								// Scale to -99 to +99 cents
-								m_pSynthesizer->SetMasterTune (maplong (pMessage[2], 1, 127, -99, 99), nTG);
-							}
-							break;
-		
-						case MIDI_CC_ALL_SOUND_OFF:
-							m_pSynthesizer->panic (pMessage[2], nTG);
-							break;
-		
-						case MIDI_CC_ALL_NOTES_OFF:
-							// As per "MIDI 1.0 Detailed Specification" v4.2
-							// From "ALL NOTES OFF" states:
-							// "Receivers should ignore an All Notes Off message while Omni is on (Modes 1 & 2)"
-							if (!m_pConfig->GetIgnoreAllNotesOff () && m_ChannelMap[nTG] != OmniMode)
-							{
-								m_pSynthesizer->notesOff (pMessage[2], nTG);
-							}
-							break;
-
-						case MIDI_CC_OMNI_MODE_OFF:
-							// Sets to "Omni Off" mode
-							if (m_ChannelMap[nTG] == OmniMode) {
-								// Restore the previous channel if available, otherwise use current channel
-								u8 channelToRestore = (m_PreviousChannelMap[nTG] != Disabled) ? 
-									m_PreviousChannelMap[nTG] : ucChannel;
-								m_pSynthesizer->SetMIDIChannel(channelToRestore, nTG);
-								LOGDBG("Omni Mode Off: TG %d restored to MIDI channel %d", nTG, channelToRestore+1);
-							}
-							break;
-						
-						case MIDI_CC_OMNI_MODE_ON:
-							// Sets to "Omni On" mode
-							m_pSynthesizer->SetMIDIChannel(OmniMode, nTG);
-							LOGDBG("Omni Mode On: TG %d set to OMNI", nTG);
-							break;
-
-						case MIDI_CC_MONO_MODE_ON:
-							// Sets monophonic mode
-							m_pSynthesizer->setMonoMode(1, nTG);
-							LOGDBG("Mono Mode On: TG %d set to MONO", nTG);
-							break;
-
-						case MIDI_CC_POLY_MODE_ON:
-							// Sets polyphonic mode
-							m_pSynthesizer->setMonoMode(0, nTG);
-							LOGDBG("Poly Mode On: TG %d set to POLY", nTG);
-							break;
-
-						default:
-							// Check for system-level, cross-TG MIDI Controls, but only do it once.
-							// Also, if successfully handled, then no need to process other TGs,
-							// so it is possible to break out of the main TG loop too.
-							// Note: We handle this here so we get the TG MIDI channel checking.
-							if (!bSystemCCChecked) {
-								bSystemCCHandled = HandleMIDISystemCC(pMessage[1], pMessage[2]);
-								bSystemCCChecked = true;
-							}
-							break;
+							ccmap_apply_cc(pMessage[1], pMessage[2], nTG, ucChannel,
+								       m_ChannelMap, m_PreviousChannelMap);
 						}
 						break;
 		

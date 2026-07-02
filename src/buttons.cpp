@@ -5,6 +5,7 @@
 #include <circle/gpiopin.h>
 
 #include "buttons.h"
+#include "ccmap.h"
 #include "minidexed.h"
 #include "rgb_led.h"
 
@@ -323,6 +324,29 @@ void handle_encoder(bool up){
 
 
 void handle_button_press(int num){
+    if (ccmap_is_learning()) {
+        if (num == BUTTON_NUM_ALT) {
+            ccmap_alt_pressed();
+            return;
+        }
+
+        if (!ccmap_is_waiting_for_parameter()) {
+            return;
+        }
+
+        if (alt_held()) {
+            ccmap_cancel_alt_exit();
+        }
+
+        const char *pTarget = ccmap_target_for_button((unsigned) num, alt_held());
+        if (pTarget != nullptr) {
+            ccmap_select_learn_target(pTarget);
+        } else {
+            led_request_flash_failure();
+        }
+        return;
+    }
+
     switch(num){
         case BUTTON_NUM_PEG_RATE_1:
             param_active = alt_held() ? PEG_RATE_1 : PEG_LVL_1;
@@ -407,6 +431,10 @@ void handle_button_press(int num){
             break;
         }
         case BUTTON_NUM_LFO_WAV:{
+            if(alt_held()){
+                ccmap_enter_learn();
+                break;
+            }
             struct param_t param = params[LFO_WAVE];
             uint8_t lfo_wave = minidexed->GetVoiceParameter(param.idx, OP_CODE_GLOBAL, 0);
             lfo_wave = lfo_wave < param.max ? lfo_wave + 1 : 0;
@@ -537,6 +565,9 @@ void process_buttons(void){
                         encoder_preview_note_off();
                     } else {
                         CLogger::Get ()->Write (FromButtons, LogDebug, "button %d released", i);
+                        if(i == BUTTON_NUM_ALT){
+                            ccmap_alt_released();
+                        }
                     }
                 }
             }
