@@ -28,6 +28,7 @@
 #include "rgb_led.h"
 #include "buttons.h"
 #include "ccmap.h"
+#include "m0ssconfig.h"
 
 LOGMODULE ("ui");
 
@@ -86,6 +87,7 @@ void CUserInterface::Process (void)
 	process_buttons();
 	process_pending_microtuning();
 	ccmap_process_pending_save();
+	m0ss_config_process_pending_save();
 	pTimer->usDelay(1000);
 }
 

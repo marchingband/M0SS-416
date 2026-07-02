@@ -1,7 +1,6 @@
 TODO
 reverb controls
 midi chan
-midi learn
 save last patch/user in M0SS_config.txt
 
 EG 	= envelope generator

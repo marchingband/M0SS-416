@@ -6,6 +6,7 @@
 
 #include "buttons.h"
 #include "ccmap.h"
+#include "m0ssconfig.h"
 #include "minidexed.h"
 #include "rgb_led.h"
 
@@ -62,6 +63,33 @@ static bool s_EncoderMiddleCDown = false;
 static const int EncoderPreviewNote = 60; // Middle C
 static const uint8_t EncoderPreviewVelocity = 100;
 static const unsigned EncoderPreviewTG = 0;
+
+static unsigned midi_channel_to_display(unsigned nChannel)
+{
+    return nChannel == CMIDIDevice::OmniMode ? 0 : (nChannel < CMIDIDevice::Channels ? nChannel + 1 : 0);
+}
+
+static uint8_t display_to_midi_channel(int nValue)
+{
+    if (nValue <= 0) {
+        return CMIDIDevice::OmniMode;
+    }
+    if (nValue > 16) {
+        nValue = 16;
+    }
+    return (uint8_t) (nValue - 1);
+}
+
+static void persist_current_patch(void)
+{
+    if (ui_mode == UI_MODE_LOAD && load_source_mode == LOAD_SOURCE_PRESET) {
+        m0ss_config_set_number("CurBank", load_preset_bank_display);
+        m0ss_config_set_number("CurPatch", minidexed->GetTGParameter(CMiniDexed::TGParameterProgram, 0));
+    } else if (ui_mode == UI_MODE_LOAD && load_source_mode == LOAD_SOURCE_USERSLOT) {
+        m0ss_config_set_number("CurBank", 0);
+        m0ss_config_set_number("CurPatch", load_user_slot_selected);
+    }
+}
 
 static void encoder_preview_note_on(void)
 {
@@ -239,6 +267,36 @@ void handle_encoder(bool up){
             }
             minidexed->SetTGParameter(CMiniDexed::TGParameterVolume, val, 0);
             return;
+        } else if(param_active == PARAM_MIDI_CHANNEL){
+            int val = (int) midi_channel_to_display(minidexed->GetTGParameter(CMiniDexed::TGParameterMIDIChannel, 0));
+            if(up){
+                val += (val < 16);
+            } else {
+                val -= (val > 0);
+            }
+            minidexed->SetMIDIChannel(display_to_midi_channel(val), 0);
+            m0ss_config_set_number("MIDIChan", val);
+            return;
+        } else if(param_active == PARAM_REVERB_LEVEL){
+            int val = minidexed->GetParameter(CMiniDexed::ParameterReverbLevel);
+            if(up){
+                val += (val < 99);
+            } else {
+                val -= (val > 0);
+            }
+            minidexed->SetParameter(CMiniDexed::ParameterReverbLevel, val);
+            m0ss_config_set_number("ReverbMix", val);
+            return;
+        } else if(param_active == PARAM_REVERB_SIZE){
+            int val = minidexed->GetParameter(CMiniDexed::ParameterReverbSize);
+            if(up){
+                val += (val < 99);
+            } else {
+                val -= (val > 0);
+            }
+            minidexed->SetParameter(CMiniDexed::ParameterReverbSize, val);
+            m0ss_config_set_number("ReverbTime", val);
+            return;
         } else {
             struct param_t param = params[param_active];
             uint8_t op_code = param.is_global ? OP_CODE_GLOBAL : op_active;
@@ -295,12 +353,14 @@ void handle_encoder(bool up){
             minidexed->SetTGParameter(CMiniDexed::TGParameterVoiceBank, s_PresetBanks[s_PresetBankPos], 0);
             minidexed->SetTGParameter(CMiniDexed::TGParameterProgram, program, 0);
             load_preset_bank_display = s_PresetBankPos + 1;
+            persist_current_patch();
         } else {
             int next = find_next_populated_user_slot(load_user_slot_selected, up);
             if (next >= 0) {
                 load_user_slot_selected = next;
                 if (minidexed->LoadUserSlot((unsigned) load_user_slot_selected, 0)) {
                     load_user_slot_loaded = load_user_slot_selected;
+                    persist_current_patch();
                 }
             }
         }
@@ -477,6 +537,10 @@ void handle_button_press(int num){
             param_active = alt_held() ? FINE : COARSE;
             break;
         case BUTTON_NUM_LCURVE: {
+            if(alt_held()){
+                param_active = PARAM_REVERB_LEVEL;
+                break;
+            }
             struct param_t param = params[L_CURVE];
             uint8_t l_curve = minidexed->GetVoiceParameter(param.idx, op_active, 0);
             l_curve = l_curve < param.max ? l_curve + 1 : 0;
@@ -484,6 +548,10 @@ void handle_button_press(int num){
             break;
         }
         case BUTTON_NUM_RCURVE: {
+            if(alt_held()){
+                param_active = PARAM_REVERB_SIZE;
+                break;
+            }
             struct param_t param = params[R_CURVE];
             uint8_t r_curve = minidexed->GetVoiceParameter(param.idx, op_active, 0);
             r_curve = r_curve < param.max ? r_curve + 1 : 0;
@@ -491,7 +559,7 @@ void handle_button_press(int num){
             break;
         }
         case BUTTON_NUM_BRKP:
-            param_active = BRK_P;
+            param_active = alt_held() ? PARAM_MIDI_CHANNEL : BRK_P;
             break;
         case BUTTON_NUM_DPTHL:
             param_active = alt_held() ? R_DEPTH : L_DEPTH;
@@ -606,4 +674,33 @@ void buttons_init(CMiniDexed *_miniDexed){
 void buttons_sysex_loaded(void)
 {
     refresh_preset_bank_cache();
+}
+
+void buttons_restore_persisted_patch(void)
+{
+    int bank = -1;
+    int patch = -1;
+    if (!m0ss_config_get_number("CurBank", &bank) || !m0ss_config_get_number("CurPatch", &patch)) {
+        return;
+    }
+
+    if (bank == 0) {
+        if (patch >= 0 && patch <= 99 && minidexed->IsUserSlotPopulated((unsigned) patch)) {
+            load_source_mode = LOAD_SOURCE_USERSLOT;
+            load_user_slot_selected = patch;
+            if (minidexed->LoadUserSlot((unsigned) load_user_slot_selected, 0)) {
+                load_user_slot_loaded = load_user_slot_selected;
+            }
+        }
+        return;
+    }
+
+    if (bank >= 1 && bank <= s_PresetBankCount && patch >= 0
+        && patch < (int) CSysExFileLoader::VoicesPerBank) {
+        load_source_mode = LOAD_SOURCE_PRESET;
+        s_PresetBankPos = bank - 1;
+        load_preset_bank_display = bank;
+        minidexed->SetTGParameter(CMiniDexed::TGParameterVoiceBank, s_PresetBanks[s_PresetBankPos], 0);
+        minidexed->SetTGParameter(CMiniDexed::TGParameterProgram, patch, 0);
+    }
 }

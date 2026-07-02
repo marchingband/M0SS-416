@@ -31,6 +31,7 @@ enum TTargetKind
 {
 	TargetVoice,
 	TargetTG,
+	TargetGlobal,
 	TargetController,
 	TargetAction,
 	TargetMicrotuning
@@ -69,21 +70,25 @@ struct TTarget
 	unsigned nVoiceParam;
 	bool bGlobalVoice;
 	CMiniDexed::TTGParameter TGParam;
+	CMiniDexed::TParameter GlobalParam;
 	TControllerTarget Controller;
 	TActionTarget Action;
 };
 
 #define VOICE_TARGET(name, id, global, learnable) \
-	{ name, TargetVoice, learnable, 0, params[id].max, params[id].idx, global, CMiniDexed::TGParameterUnknown, ControllerNone, TargetActionNone }
+	{ name, TargetVoice, learnable, 0, params[id].max, params[id].idx, global, CMiniDexed::TGParameterUnknown, CMiniDexed::ParameterUnknown, ControllerNone, TargetActionNone }
 
 #define TG_TARGET(name, param, minv, maxv, learnable) \
-	{ name, TargetTG, learnable, minv, maxv, 0, false, param, ControllerNone, TargetActionNone }
+	{ name, TargetTG, learnable, minv, maxv, 0, false, param, CMiniDexed::ParameterUnknown, ControllerNone, TargetActionNone }
+
+#define GLOBAL_TARGET(name, param, minv, maxv, learnable) \
+	{ name, TargetGlobal, learnable, minv, maxv, 0, false, CMiniDexed::TGParameterUnknown, param, ControllerNone, TargetActionNone }
 
 #define CONTROLLER_TARGET(name, controller) \
-	{ name, TargetController, false, 0, 127, 0, false, CMiniDexed::TGParameterUnknown, controller, TargetActionNone }
+	{ name, TargetController, false, 0, 127, 0, false, CMiniDexed::TGParameterUnknown, CMiniDexed::ParameterUnknown, controller, TargetActionNone }
 
 #define ACTION_TARGET(name, action, minv, maxv) \
-	{ name, TargetAction, false, minv, maxv, 0, false, CMiniDexed::TGParameterUnknown, ControllerNone, action }
+	{ name, TargetAction, false, minv, maxv, 0, false, CMiniDexed::TGParameterUnknown, CMiniDexed::ParameterUnknown, ControllerNone, action }
 
 static const TTarget s_Targets[] = {
 	VOICE_TARGET("PitchEGRATE1", PEG_RATE_1, true, true),
@@ -129,7 +134,9 @@ static const TTarget s_Targets[] = {
 	VOICE_TARGET("OpEnable", OP_ENABLE, false, true),
 
 	TG_TARGET("Volume", CMiniDexed::TGParameterVolume, 0, 127, true),
-	{ "Microtuning", TargetMicrotuning, true, 0, 99, 0, false, CMiniDexed::TGParameterUnknown, ControllerNone, TargetActionNone },
+	{ "Microtuning", TargetMicrotuning, true, 0, 99, 0, false, CMiniDexed::TGParameterUnknown, CMiniDexed::ParameterUnknown, ControllerNone, TargetActionNone },
+	GLOBAL_TARGET("ReverbMix", CMiniDexed::ParameterReverbLevel, 0, 99, true),
+	GLOBAL_TARGET("ReverbTime", CMiniDexed::ParameterReverbSize, 0, 99, true),
 
 	TG_TARGET("BankSelectMSB", CMiniDexed::TGParameterVoiceBankMSB, 0, 127, false),
 	TG_TARGET("BankSelectLSB", CMiniDexed::TGParameterVoiceBankLSB, 0, 127, false),
@@ -562,6 +569,10 @@ static bool apply_target(const TTarget *pTarget, u8 ucValue, unsigned nTG, u8 uc
 		}
 		return true;
 
+	case TargetGlobal:
+		s_pSynthesizer->SetParameter(pTarget->GlobalParam, nValue);
+		return true;
+
 	case TargetController:
 		switch (pTarget->Controller)
 		{
@@ -705,9 +716,9 @@ const char *ccmap_target_for_button(unsigned nButton, bool bAltHeld)
 	case BUTTON_NUM_KVEL:		return bAltHeld ? "AmpModSens" : "KeyVelSens";
 	case BUTTON_NUM_TUNE:		return bAltHeld ? "Microtuning" : "Tune";
 	case BUTTON_NUM_COARSE:	return bAltHeld ? "Fine" : "Coarse";
-	case BUTTON_NUM_LCURVE:	return "LCurve";
-	case BUTTON_NUM_RCURVE:	return "RCurve";
-	case BUTTON_NUM_BRKP:		return "BreakPoint";
+	case BUTTON_NUM_LCURVE:	return bAltHeld ? "ReverbMix" : "LCurve";
+	case BUTTON_NUM_RCURVE:	return bAltHeld ? "ReverbTime" : "RCurve";
+	case BUTTON_NUM_BRKP:		return bAltHeld ? 0 : "BreakPoint";
 	case BUTTON_NUM_DPTHL:		return bAltHeld ? "RDepth" : "LDepth";
 	case BUTTON_NUM_AEG_RATE_1:	return bAltHeld ? "AmpEGRATE1" : "AmpEGLVL1";
 	case BUTTON_NUM_AEG_RATE_2:	return bAltHeld ? "AmpEGRATE2" : "AmpEGLVL2";

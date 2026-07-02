@@ -3,6 +3,7 @@
 //
 
 #include "scalafileloader.h"
+#include "m0ssconfig.h"
 #include <fatfs/ff.h>
 #include <circle/logger.h>
 #include <ctype.h>
@@ -17,8 +18,6 @@
 LOGMODULE ("scalafile");
 
 static const char ScaleDir[] = "SD:/scales";
-static const char ConfigPath[] = "SD:/M0SS_config.txt";
-static const char ConfigTempPath[] = "SD:/M0SS_config.tmp";
 static const char ScaleProperty[] = "MTSScale";
 static const int64_t Q24Octave = 1LL << 24;
 static const int64_t Q24Semitone = Q24Octave / 12;
@@ -115,41 +114,6 @@ void CScalaFileLoader::Load (void)
 	{
 		LOGWARN ("Cannot access scale directory %s (err=%d)", ScaleDir, (int) Result);
 		return;
-	}
-
-	FIL ConfigFile;
-	Result = f_open (&ConfigFile, ConfigPath, FA_READ);
-	if (Result == FR_OK)
-	{
-		f_close (&ConfigFile);
-	}
-	else if (Result == FR_NO_FILE)
-	{
-		static const char DefaultConfig[] = "MTSScale=00\n";
-		Result = f_open (&ConfigFile, ConfigPath, FA_WRITE | FA_CREATE_ALWAYS);
-		if (Result == FR_OK)
-		{
-			UINT Written = 0;
-			Result = f_write (&ConfigFile, DefaultConfig,
-					  sizeof DefaultConfig-1, &Written);
-			f_close (&ConfigFile);
-			if (Result != FR_OK || Written != sizeof DefaultConfig-1)
-			{
-				LOGWARN ("Cannot initialize %s", ConfigPath);
-			}
-			else
-			{
-				LOGNOTE ("Created %s with default microtuning scale 00", ConfigPath);
-			}
-		}
-		else
-		{
-			LOGWARN ("Cannot create %s (err=%d)", ConfigPath, (int) Result);
-		}
-	}
-	else
-	{
-		LOGWARN ("Cannot access %s (err=%d)", ConfigPath, (int) Result);
 	}
 
 	FILINFO FileInfo;
@@ -422,40 +386,12 @@ int CScalaFileLoader::ParseScaleID (const char *pFileName) const
 
 unsigned CScalaFileLoader::LoadSelectedID (void) const
 {
-	std::string Text;
-	if (!ReadTextFile (ConfigPath, &Text))
+	int ScaleID = 0;
+	if (m0ss_config_get_number (ScaleProperty, &ScaleID)
+	    && ScaleID >= 0 && ScaleID <= (int) MaxScaleID
+	    && IsValidScale ((unsigned) ScaleID))
 	{
-		return 0;
-	}
-
-	const std::string Prefix = std::string (ScaleProperty) + "=";
-	size_t Position = 0;
-	while (Position <= Text.length ())
-	{
-		size_t End = Text.find ('\n', Position);
-		if (End == std::string::npos)
-		{
-			End = Text.length ();
-		}
-		std::string Line = Trim (Text.substr (Position, End-Position));
-		if (Line.compare (0, Prefix.length (), Prefix) == 0)
-		{
-			const std::string Value = Trim (Line.substr (Prefix.length ()));
-			char *pEnd = nullptr;
-			long ScaleID = strtol (Value.c_str (), &pEnd, 10);
-			if (pEnd != nullptr && *pEnd == '\0'
-			    && ScaleID >= 0 && ScaleID <= (long) MaxScaleID
-			    && IsValidScale ((unsigned) ScaleID))
-			{
-				return (unsigned) ScaleID;
-			}
-			return 0;
-		}
-		if (End == Text.length ())
-		{
-			break;
-		}
-		Position = End+1;
+		return (unsigned) ScaleID;
 	}
 	return 0;
 }
@@ -467,66 +403,7 @@ bool CScalaFileLoader::SaveSelectedID (unsigned nScaleID) const
 		return false;
 	}
 
-	std::string Existing;
-	ReadTextFile (ConfigPath, &Existing);
-
-	const std::string Prefix = std::string (ScaleProperty) + "=";
-	const std::string Setting = Prefix + std::to_string (nScaleID);
-	std::string Output;
-	bool Replaced = false;
-	size_t Position = 0;
-	while (Position < Existing.length ())
-	{
-		size_t End = Existing.find ('\n', Position);
-		bool HasNewline = End != std::string::npos;
-		if (!HasNewline)
-		{
-			End = Existing.length ();
-		}
-		std::string Line = Existing.substr (Position, End-Position);
-		if (Trim (Line).compare (0, Prefix.length (), Prefix) == 0)
-		{
-			Output += Setting;
-			Replaced = true;
-		}
-		else
-		{
-			Output += Line;
-		}
-		Output += "\n";
-		Position = HasNewline ? End+1 : End;
-	}
-	if (!Replaced)
-	{
-		Output += Setting + "\n";
-	}
-
-	FIL File;
-	FRESULT Result = f_open (&File, ConfigTempPath, FA_WRITE | FA_CREATE_ALWAYS);
-	if (Result != FR_OK)
-	{
-		LOGWARN ("Cannot write %s (err=%d)", ConfigTempPath, (int) Result);
-		return false;
-	}
-
-	UINT Written = 0;
-	Result = f_write (&File, Output.c_str (), Output.length (), &Written);
-	f_close (&File);
-	if (Result != FR_OK || Written != Output.length ())
-	{
-		f_unlink (ConfigTempPath);
-		LOGWARN ("Cannot save microtuning selection");
-		return false;
-	}
-
-	f_unlink (ConfigPath);
-	Result = f_rename (ConfigTempPath, ConfigPath);
-	if (Result != FR_OK)
-	{
-		f_unlink (ConfigTempPath);
-		LOGWARN ("Cannot replace %s (err=%d)", ConfigPath, (int) Result);
-		return false;
-	}
+	m0ss_config_set_number (ScaleProperty, (int) nScaleID);
 	return true;
 }
 

@@ -266,6 +266,14 @@ bool render_leds(void){
             set_number_display(val, On);
         } else if(param_active == PARAM_MICROTUNING) {
             set_number_display((uint8_t) minidexed->GetMicrotuningScaleID(), Blue);
+        } else if(param_active == PARAM_MIDI_CHANNEL) {
+            int channel = minidexed->GetTGParameter(CMiniDexed::TGParameterMIDIChannel, 0);
+            uint8_t display = channel == CMIDIDevice::OmniMode ? 0 : (channel < CMIDIDevice::Channels ? channel + 1 : 0);
+            set_number_display(display, Blue);
+        } else if(param_active == PARAM_REVERB_LEVEL) {
+            set_number_display((uint8_t) minidexed->GetParameter(CMiniDexed::ParameterReverbLevel), Blue);
+        } else if(param_active == PARAM_REVERB_SIZE) {
+            set_number_display((uint8_t) minidexed->GetParameter(CMiniDexed::ParameterReverbSize), Blue);
         } else {
             param_t param = params[param_active];
             uint8_t val = minidexed->GetVoiceParameter(param.idx, param.is_global ? OP_CODE_GLOBAL : op_active, 0);

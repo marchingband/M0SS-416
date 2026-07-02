@@ -44,6 +44,9 @@
 
 #define PARAM_VOLUME -2
 #define PARAM_MICROTUNING -3
+#define PARAM_MIDI_CHANNEL -4
+#define PARAM_REVERB_LEVEL -5
+#define PARAM_REVERB_SIZE -6
 #define PARAM_NONE -1
 
 // global
@@ -180,5 +183,6 @@ void process_pending_microtuning(void);
 void handle_encoder(bool up);
 void buttons_init(CMiniDexed *_miniDexed);
 void buttons_sysex_loaded(void);
+void buttons_restore_persisted_patch(void);
 
 #endif

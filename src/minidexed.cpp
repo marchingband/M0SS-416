@@ -33,6 +33,7 @@
 #include "arm_scale_zip_f32.h"
 #include "buttons.h"
 #include "ccmap.h"
+#include "m0ssconfig.h"
 
 const char WLANFirmwarePath[] = "SD:firmware/";
 const char WLANConfigFile[]   = "SD:wpa_supplicant.conf";
@@ -292,6 +293,7 @@ bool CMiniDexed::Initialize (void)
 	{
 		return false;
 	}
+	m0ss_config_init();
 	ccmap_init(this);
 
 	m_SysExFileLoader.Load (m_pConfig->GetHeaderlessSysExVoices ());
@@ -355,6 +357,26 @@ bool CMiniDexed::Initialize (void)
 	else
 	{
 		SetMIDIChannel (CMIDIDevice::OmniMode, 0);
+	}
+	buttons_restore_persisted_patch();
+
+	int nMIDIChan = -1;
+	if (m0ss_config_get_number("MIDIChan", &nMIDIChan))
+	{
+		nMIDIChan = constrain(nMIDIChan, 0, 16);
+		SetMIDIChannel(nMIDIChan == 0 ? CMIDIDevice::OmniMode : (uint8_t)(nMIDIChan - 1), 0);
+	}
+
+	int nReverbMix = -1;
+	if (m0ss_config_get_number("ReverbMix", &nReverbMix))
+	{
+		SetParameter(ParameterReverbLevel, constrain(nReverbMix, 0, 99));
+	}
+
+	int nReverbTime = -1;
+	if (m0ss_config_get_number("ReverbTime", &nReverbTime))
+	{
+		SetParameter(ParameterReverbSize, constrain(nReverbTime, 0, 99));
 	}
 
 	// solo TG 0
