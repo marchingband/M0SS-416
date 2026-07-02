@@ -205,12 +205,12 @@ bool render_leds(void){
         }
         if (load_preset_bank_display >= 1 && load_preset_bank_display <= 6) {
             // Match panel labels 1..6 (right-to-left across existing OP LEDs).
-            set_led(6 - (unsigned) load_preset_bank_display, Blue);
+            set_led(6 - (unsigned) load_preset_bank_display, On);
         }
     } else {
         for (unsigned op = 0; op < 6; op++) {
             uint8_t op_enabled = minidexed->GetVoiceParameter(params[OP_ENABLE].idx, op, 0);
-            struct Pixel op_pixel = (op_active == (int) op) ? On : (op_enabled ? Blue : Off);
+            struct Pixel op_pixel = (op_active == (int) op) ? On : (op_enabled ? Off : Blue);
             set_led(5 - op, op_pixel); // OP1..OP6 map to LED7..LED2
         }
     }
@@ -265,15 +265,15 @@ bool render_leds(void){
             uint8_t val = (uint8_t) minidexed->GetTGParameter(CMiniDexed::TGParameterVolume, 0);
             set_number_display(val, On);
         } else if(param_active == PARAM_MICROTUNING) {
-            set_number_display((uint8_t) minidexed->GetMicrotuningScaleID(), Blue);
+            set_number_display((uint8_t) minidexed->GetMicrotuningScaleID(), On);
         } else if(param_active == PARAM_MIDI_CHANNEL) {
             int channel = minidexed->GetTGParameter(CMiniDexed::TGParameterMIDIChannel, 0);
             uint8_t display = channel == CMIDIDevice::OmniMode ? 0 : (channel < CMIDIDevice::Channels ? channel + 1 : 0);
-            set_number_display(display, Blue);
+            set_number_display(display, On);
         } else if(param_active == PARAM_REVERB_LEVEL) {
-            set_number_display((uint8_t) minidexed->GetParameter(CMiniDexed::ParameterReverbLevel), Blue);
+            set_number_display((uint8_t) minidexed->GetParameter(CMiniDexed::ParameterReverbLevel), On);
         } else if(param_active == PARAM_REVERB_SIZE) {
-            set_number_display((uint8_t) minidexed->GetParameter(CMiniDexed::ParameterReverbSize), Blue);
+            set_number_display((uint8_t) minidexed->GetParameter(CMiniDexed::ParameterReverbSize), On);
         } else {
             param_t param = params[param_active];
             uint8_t val = minidexed->GetVoiceParameter(param.idx, param.is_global ? OP_CODE_GLOBAL : op_active, 0);
@@ -285,9 +285,9 @@ bool render_leds(void){
             if (program >= CSysExFileLoader::VoicesPerBank) {
                 program = CSysExFileLoader::VoicesPerBank - 1;
             }
-            set_number_display((uint8_t) program, Blue);
+            set_number_display((uint8_t) program, On);
         } else {
-            set_number_display((uint8_t) load_user_slot_selected, Green);
+            set_number_display((uint8_t) load_user_slot_selected, Blue);
         }
     } else if (ui_mode == UI_MODE_SAVE) {
         int slot = load_user_slot_selected;
@@ -299,17 +299,17 @@ bool render_leds(void){
 
         uint8_t tens = (uint8_t) (slot / 10);
         uint8_t ones = (uint8_t) (slot % 10);
-        set_tens_row(tens, Green);
+        set_tens_row(tens, Blue);
 
         // Ones row shows occupancy for this decade.
         for (uint8_t d = 0; d < 10; d++) {
             unsigned nSlot = (unsigned) (tens * 10 + d);
-            set_ones_digit(d, minidexed->IsUserSlotPopulated(nSlot) ? Green : Off);
+            set_ones_digit(d, minidexed->IsUserSlotPopulated(nSlot) ? Blue : Off);
         }
 
         // Loaded user voice slot glows yellow when visible in this decade.
         if (load_user_slot_loaded >= 0 && (load_user_slot_loaded / 10) == (int) tens) {
-            set_ones_digit((uint8_t) (load_user_slot_loaded % 10), On);
+            set_ones_digit((uint8_t) (load_user_slot_loaded % 10), Green);
         }
 
         // Cursor blinks red when on; when off keep base occupancy color unchanged.
