@@ -54,7 +54,14 @@ const unsigned MIDISystemCCMap[NUM_MIDI_CC_MAPS][8] = {
 #define MIDI_TIMING_CLOCK	0xF8
 #define MIDI_ACTIVE_SENSING	0xFE
 
+static const char SerialMIDIDeviceName[] = "ttyS1";
+
 CMIDIDevice::TDeviceMap CMIDIDevice::s_DeviceMap;
+
+static bool is_usb_midi_source(const std::string &DeviceName)
+{
+	return DeviceName.compare(0, 5, "umidi") == 0;
+}
 
 CMIDIDevice::CMIDIDevice (CMiniDexed *pSynthesizer, CConfig *pConfig, CUserInterface *pUI)
 :	m_pSynthesizer (pSynthesizer),
@@ -191,15 +198,12 @@ void CMIDIDevice::MIDIMessageHandler (const u8 *pMessage, size_t nLength, unsign
 	}
 */
 
-	// Handle MIDI Thru
-	if (m_DeviceName.compare (m_pConfig->GetMIDIThruIn ()) == 0)
+	if (is_usb_midi_source(m_DeviceName))
 	{
-		TDeviceMap::const_iterator Iterator;
-
-		Iterator = s_DeviceMap.find (m_pConfig->GetMIDIThruOut ());
-		if (Iterator != s_DeviceMap.end ())
+		TDeviceMap::const_iterator Iterator = s_DeviceMap.find(SerialMIDIDeviceName);
+		if (Iterator != s_DeviceMap.end())
 		{
-			Iterator->second->Send (pMessage, nLength, nCable);
+			Iterator->second->Send(pMessage, nLength, nCable);
 		}
 	}
 

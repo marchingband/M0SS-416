@@ -82,26 +82,6 @@ void CConfig::Load (void)
 	}
 
 	m_nMIDIBaudRate = m_Properties.GetNumber ("MIDIBaudRate", 31250);
-
-	const char *pMIDIThru = m_Properties.GetString ("MIDIThru");
-	if (pMIDIThru)
-	{
-		std::string Arg (pMIDIThru);
-
-		size_t nPos = Arg.find (',');
-		if (nPos != std::string::npos)
-		{
-			m_MIDIThruIn = Arg.substr (0, nPos);
-			m_MIDIThruOut = Arg.substr (nPos+1);
-
-			if (   m_MIDIThruIn.empty ()
-			    || m_MIDIThruOut.empty ())
-			{
-				m_MIDIThruIn.clear ();
-				m_MIDIThruOut.clear ();
-			}
-		}
-	}
 	
 	m_bMIDIRXProgramChange = m_Properties.GetNumber ("MIDIRXProgramChange", 1) != 0;
 	m_bIgnoreAllNotesOff = m_Properties.GetNumber ("IgnoreAllNotesOff", 0) != 0;
@@ -322,16 +302,6 @@ bool CConfig::GetQuadDAC8Chan (void) const
 unsigned CConfig::GetMIDIBaudRate (void) const
 {
 	return m_nMIDIBaudRate;
-}
-
-const char *CConfig::GetMIDIThruIn (void) const
-{
-	return m_MIDIThruIn.c_str ();
-}
-
-const char *CConfig::GetMIDIThruOut (void) const
-{
-	return m_MIDIThruOut.c_str ();
 }
 
 bool CConfig::GetMIDIRXProgramChange (void) const

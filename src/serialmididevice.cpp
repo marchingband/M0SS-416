@@ -94,6 +94,8 @@ void CSerialMIDIDevice::Process (void)
 		return;
 	}
 
+	m_pSendBuffer->Write(Buffer, nResult);
+
 /*        if (m_pConfig->GetMIDIDumpEnabled ())
 	{
 		printf("Incoming MIDI data:");
