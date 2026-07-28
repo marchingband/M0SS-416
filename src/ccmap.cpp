@@ -18,7 +18,7 @@
 
 LOGMODULE ("ccmap");
 
-static const char MapPath[] = "SD:/M0SS_cc_map.txt";
+static const char MapPath[] = "SD:/m0ss-cc-map.txt";
 
 enum TLearnState
 {
@@ -704,7 +704,8 @@ const char *ccmap_target_for_button(unsigned nButton, bool bAltHeld)
 	case BUTTON_NUM_PEG_RATE_2:	return bAltHeld ? "PitchEGRATE2" : "PitchEGLVL2";
 	case BUTTON_NUM_PEG_RATE_3:	return bAltHeld ? "PitchEGRATE3" : "PitchEGLVL3";
 	case BUTTON_NUM_PEG_RATE_4:	return bAltHeld ? "PitchEGRATE4" : "PitchEGLVL4";
-	case BUTTON_NUM_FB:		return bAltHeld ? "Volume" : "Feedback";
+	case BUTTON_NUM_FB:		return bAltHeld ? "Feedback" : "Volume";
+	case BUTTON_NUM_LIB:		return bAltHeld ? "Microtuning" : 0;
 	case BUTTON_NUM_KEY_SYNC:	return bAltHeld ? "Transpose" : "KeySync";
 	case BUTTON_NUM_LFO_FRQ:	return bAltHeld ? "LFODelay" : "LFOSpeed";
 	case BUTTON_NUM_LFO_AMD:	return bAltHeld ? "LFOAMD" : "LFOPMD";
@@ -712,9 +713,9 @@ const char *ccmap_target_for_button(unsigned nButton, bool bAltHeld)
 	case BUTTON_NUM_LFO_WAV:	return "LFOWave";
 	case BUTTON_NUM_OP:		return bAltHeld ? "Algorithm" : 0;
 	case BUTTON_NUM_FMODE:		return "FMode";
-	case BUTTON_NUM_RSCALE:	return bAltHeld ? "OutputLevel" : "RateScale";
+	case BUTTON_NUM_LEVEL:	return bAltHeld ? "OpEnable" : "OutputLevel";
 	case BUTTON_NUM_KVEL:		return bAltHeld ? "AmpModSens" : "KeyVelSens";
-	case BUTTON_NUM_TUNE:		return bAltHeld ? "Microtuning" : "Tune";
+	case BUTTON_NUM_TUNE:		return bAltHeld ? "RateScale" : "Tune";
 	case BUTTON_NUM_COARSE:	return bAltHeld ? "Fine" : "Coarse";
 	case BUTTON_NUM_LCURVE:	return bAltHeld ? "ReverbMix" : "LCurve";
 	case BUTTON_NUM_RCURVE:	return bAltHeld ? "ReverbTime" : "RCurve";

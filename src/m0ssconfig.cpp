@@ -9,8 +9,8 @@
 
 LOGMODULE ("m0ssconfig");
 
-static const char ConfigPath[] = "SD:/M0SS_config.txt";
-static const char ConfigTempPath[] = "SD:/M0SS_config.tmp";
+static const char ConfigPath[] = "SD:/m0ss-config.txt";
+static const char ConfigTempPath[] = "SD:/m0ss-config.tmp";
 
 static std::string s_ConfigText;
 static bool s_bLoaded = false;

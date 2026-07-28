@@ -3,17 +3,18 @@
 
 #include "minidexed.h"
 
-#define NUM_BUTTONS (24 + 6) // 24 in the mux, 5 direct to GPIO
+#define NUM_BUTTONS (24 + 6) // 24 in the mux, 6 direct to GPIO
 #define BUTTON_DEBOUNCE_TIME 50000 // 50 ms (tick perios is 10ms)
 
 #define BUTTON_NUM_ALT          25
 #define BUTTON_NUM_ENCODER      29
-#define BUTTON_NUM_PEG_RATE_1   26  // 28
+#define BUTTON_NUM_PEG_RATE_1   26  // 26
 #define BUTTON_NUM_PEG_RATE_2   18  // 18
 #define BUTTON_NUM_PEG_RATE_3   3   // 3
 #define BUTTON_NUM_PEG_RATE_4   15  // 15
 #define BUTTON_NUM_FB           0   // 0
 #define BUTTON_NUM_PATCH        12  // 12
+#define BUTTON_NUM_LIB          28  // 28
 #define BUTTON_NUM_KEY_SYNC     9   // 9
 #define BUTTON_NUM_LFO_FRQ      19  // 19
 #define BUTTON_NUM_LFO_AMD      1   // 1
@@ -21,7 +22,7 @@
 #define BUTTON_NUM_LFO_WAV      7   // 7
 #define BUTTON_NUM_OP           13  // 13
 #define BUTTON_NUM_FMODE        6   // 6
-#define BUTTON_NUM_RSCALE       23  // 23
+#define BUTTON_NUM_LEVEL        23  // 23
 #define BUTTON_NUM_KVEL         17  // 17
 #define BUTTON_NUM_TUNE         5   // 5
 #define BUTTON_NUM_COARSE       11  // 11

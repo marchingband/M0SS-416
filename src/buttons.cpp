@@ -210,6 +210,29 @@ static void enter_load_mode(void)
     }
 }
 
+static bool load_selected_patch(void)
+{
+    if (load_source_mode == LOAD_SOURCE_PRESET) {
+        if (s_PresetBankCount <= 0) {
+            return false;
+        }
+
+        align_preset_mode_selection();
+        persist_current_patch();
+        return true;
+    }
+
+    if (load_user_slot_selected >= 0 && load_user_slot_selected <= 99
+        && minidexed->IsUserSlotPopulated((unsigned) load_user_slot_selected)
+        && minidexed->LoadUserSlot((unsigned) load_user_slot_selected, 0)) {
+        load_user_slot_loaded = load_user_slot_selected;
+        persist_current_patch();
+        return true;
+    }
+
+    return false;
+}
+
 static bool handle_encoder_press(void)
 {
     if (ui_mode == UI_MODE_SAVE) {
@@ -422,9 +445,9 @@ void handle_button_press(int num){
             break;
         case BUTTON_NUM_FB:
             if(alt_held()){
-                param_active = PARAM_VOLUME;
-            } else {
                 param_active = FB;
+            } else {
+                param_active = PARAM_VOLUME;
             }
             break;
         case BUTTON_NUM_PATCH:
@@ -439,38 +462,31 @@ void handle_button_press(int num){
                     load_user_slot_selected = 99;
                 }
                 CLogger::Get ()->Write (FromButtons, LogDebug, "set UI_MODE_SAVE");
-            } else if (ui_mode != UI_MODE_LOAD) {
-                    enter_load_mode();
-                    CLogger::Get ()->Write (FromButtons, LogDebug, "set UI_MODE_LOAD");
             } else {
-                    if (load_source_mode == LOAD_SOURCE_PRESET) {
-                        if (has_populated_user_slots()) {
-                            load_source_mode = LOAD_SOURCE_USERSLOT;
-                            if (!minidexed->IsUserSlotPopulated((unsigned) load_user_slot_selected)) {
-                                int first = find_next_populated_user_slot(load_user_slot_selected, true);
-                                if (first >= 0) {
-                                    load_user_slot_selected = first;
-                                }
-                            }
-                            if (minidexed->LoadUserSlot((unsigned) load_user_slot_selected, 0)) {
-                                load_user_slot_loaded = load_user_slot_selected;
-                            }
-                            CLogger::Get ()->Write (FromButtons, LogDebug, "load source USER SLOT");
-                        }
-                    } else {
-                        load_source_mode = LOAD_SOURCE_PRESET;
-                        align_preset_mode_selection();
-                        CLogger::Get ()->Write (FromButtons, LogDebug, "load source PRESET");
-                    }
+                    load_source_mode = LOAD_SOURCE_USERSLOT;
+                    enter_load_mode();
+                    load_selected_patch();
+                    CLogger::Get ()->Write (FromButtons, LogDebug,
+                                            load_source_mode == LOAD_SOURCE_USERSLOT
+                                                ? "load source USER SLOT"
+                                                : "load source PRESET");
+            }
+            break;
+        case BUTTON_NUM_LIB:
+            if (alt_held()) {
+                param_active = PARAM_MICROTUNING;
+            } else {
+                load_source_mode = LOAD_SOURCE_PRESET;
+                enter_load_mode();
+                load_selected_patch();
+                CLogger::Get ()->Write (FromButtons, LogDebug, "load source PRESET");
             }
             break;
         case BUTTON_NUM_KEY_SYNC:{
             if(alt_held()){
                 param_active = TRANSPOSE;
             } else {
-                bool key_sync = minidexed->GetVoiceParameter(params[KEY_SYNC].idx, OP_CODE_GLOBAL, 0);
-                key_sync = key_sync == 0 ? 1 : 0;
-                minidexed->SetVoiceParameter(params[KEY_SYNC].idx, key_sync, OP_CODE_GLOBAL, 0);
+                param_active = KEY_SYNC;
             }
             break;
         }
@@ -520,18 +536,21 @@ void handle_button_press(int num){
             minidexed->SetVoiceParameter(param.idx, f_mode, op_active, 0);
             break;
         }
-        case BUTTON_NUM_RSCALE:
-            param_active = alt_held() ? LVL : R_SCALE;
+        case BUTTON_NUM_LEVEL:
+            if (alt_held()) {
+                struct param_t param = params[OP_ENABLE];
+                uint8_t op_enable = minidexed->GetVoiceParameter(param.idx, op_active, 0);
+                op_enable = op_enable == 0 ? 1 : 0;
+                minidexed->SetVoiceParameter(param.idx, op_enable, op_active, 0);
+            } else {
+                param_active = LVL;
+            }
             break;
         case BUTTON_NUM_KVEL:
             param_active = alt_held() ? A_MOD : K_VEL;
             break;
         case BUTTON_NUM_TUNE:
-            if (alt_held()) {
-                param_active = PARAM_MICROTUNING;
-            } else {
-                param_active = TUNE;
-            }
+            param_active = alt_held() ? R_SCALE : TUNE;
             break;
         case BUTTON_NUM_COARSE:
             param_active = alt_held() ? FINE : COARSE;
@@ -581,13 +600,13 @@ void handle_button_press(int num){
             break;
         default: break;
     }
-    if(num != BUTTON_NUM_PATCH){
+    if(num != BUTTON_NUM_PATCH && (num != BUTTON_NUM_LIB || alt_held())){
         if(ui_mode != UI_MODE_PLAY){
             CLogger::Get ()->Write (FromButtons, LogDebug, "set UI_MODE_PLAY");
         }
         ui_mode = UI_MODE_PLAY;
     }
-    // CLogger::Get ()->Write (FromButtons, LogDebug, "handle_button_press %d", num);
+    CLogger::Get ()->Write (FromButtons, LogDebug, "handle_button_press %d", num);
 }
 
 void process_buttons(void){

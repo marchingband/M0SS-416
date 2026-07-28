@@ -63,8 +63,8 @@ static u64 s_SplashLastUpdateUs = 0;
 static u32 s_SplashRNG = 1;
 static boolean s_SplashRunning = FALSE;
 
-static const unsigned TensRowLEDs[10] = {41, 38, 37, 34, 33, 30, 29, 26, 25, 22};
-static const unsigned OnesRowLEDs[10] = {40, 39, 36, 35, 32, 31, 28, 27, 24, 23};
+static const unsigned TensRowLEDs[10] = {42, 39, 38, 35, 34, 31, 30, 27, 26, 23};
+static const unsigned OnesRowLEDs[10] = {41, 40, 37, 36, 33, 32, 29, 28, 25, 24};
 
 static void set_led(unsigned int idx, struct Pixel pixel){
     assert(led_strip != nullptr);
@@ -124,26 +124,26 @@ void set_number_display(uint8_t val, struct Pixel on_pixel){
     uint8_t ones = val % 10;
     uint8_t overflow_tens = tens > 9 ? tens - 9 : 0;
 
-    set_led(22, overflow_tens >= 10 ? Blue : (tens >= 9 ? on_pixel : Off)); // 90 / 190+
-    set_led(23, ones >= 9 ? on_pixel : Off); // 9
-    set_led(24, ones >= 8 ? on_pixel : Off);
-    set_led(25, overflow_tens >= 9 ? Blue : (tens >= 8 ? on_pixel : Off)); // 80 / 180+
-    set_led(26, overflow_tens >= 8 ? Blue : (tens >= 7 ? on_pixel : Off)); // 70 / 170+
-    set_led(27, ones >= 7 ? on_pixel : Off);
-    set_led(28, ones >= 6 ? on_pixel : Off);
-    set_led(29, overflow_tens >= 7 ? Blue : (tens >= 6 ? on_pixel : Off)); // 60 / 160+
-    set_led(30, overflow_tens >= 6 ? Blue : (tens >= 5 ? on_pixel : Off)); // 50 / 150+
-    set_led(31, ones >= 5 ? on_pixel : Off);
-    set_led(32, ones >= 4 ? on_pixel : Off);
-    set_led(33, overflow_tens >= 5 ? Blue : (tens >= 4 ? on_pixel : Off)); // 40 / 140+
-    set_led(34, overflow_tens >= 4 ? Blue : (tens >= 3 ? on_pixel : Off)); // 30 / 130+
-    set_led(35, ones >= 3 ? on_pixel : Off);
-    set_led(36, ones >= 2 ? on_pixel : Off);
-    set_led(37, overflow_tens >= 3 ? Blue : (tens >= 2 ? on_pixel : Off)); // 20 / 120+
-    set_led(38, overflow_tens >= 2 ? Blue : (tens >= 1 ? on_pixel : Off)); // 10 / 110+
-    set_led(39, ones >= 1 ? on_pixel : Off);
-    set_led(40, ones >= 0 ? on_pixel : Off);
-    set_led(41, overflow_tens >= 1 ? Blue : (tens >= 0 ? on_pixel : Off)); // 0 / 100+
+    set_led(23, overflow_tens >= 10 ? Blue : (tens >= 9 ? on_pixel : Off)); // 90 / 190+
+    set_led(24, ones >= 9 ? on_pixel : Off); // 9
+    set_led(25, ones >= 8 ? on_pixel : Off);
+    set_led(26, overflow_tens >= 9 ? Blue : (tens >= 8 ? on_pixel : Off)); // 80 / 180+
+    set_led(27, overflow_tens >= 8 ? Blue : (tens >= 7 ? on_pixel : Off)); // 70 / 170+
+    set_led(28, ones >= 7 ? on_pixel : Off);
+    set_led(29, ones >= 6 ? on_pixel : Off);
+    set_led(30, overflow_tens >= 7 ? Blue : (tens >= 6 ? on_pixel : Off)); // 60 / 160+
+    set_led(31, overflow_tens >= 6 ? Blue : (tens >= 5 ? on_pixel : Off)); // 50 / 150+
+    set_led(32, ones >= 5 ? on_pixel : Off);
+    set_led(33, ones >= 4 ? on_pixel : Off);
+    set_led(34, overflow_tens >= 5 ? Blue : (tens >= 4 ? on_pixel : Off)); // 40 / 140+
+    set_led(35, overflow_tens >= 4 ? Blue : (tens >= 3 ? on_pixel : Off)); // 30 / 130+
+    set_led(36, ones >= 3 ? on_pixel : Off);
+    set_led(37, ones >= 2 ? on_pixel : Off);
+    set_led(38, overflow_tens >= 3 ? Blue : (tens >= 2 ? on_pixel : Off)); // 20 / 120+
+    set_led(39, overflow_tens >= 2 ? Blue : (tens >= 1 ? on_pixel : Off)); // 10 / 110+
+    set_led(40, ones >= 1 ? on_pixel : Off);
+    set_led(41, ones >= 0 ? on_pixel : Off);
+    set_led(42, overflow_tens >= 1 ? Blue : (tens >= 0 ? on_pixel : Off)); // 0 / 100+
 }
 
 static void set_tens_row(uint8_t tens, struct Pixel on_pixel)
@@ -225,16 +225,17 @@ bool render_leds(void){
     set_led(11, lfo_wav == 5 ? On : Off);
     
     // lfo-sync // bodged over in v0.2
-    // uint8_t lfo_sync = minidexed->GetVoiceParameter(params[LFO_SYNC].idx, OP_CODE_GLOBAL, 0);
-    // set_led(11, lfo_sync ? On : Off);
+    uint8_t lfo_sync = minidexed->GetVoiceParameter(params[LFO_SYNC].idx, OP_CODE_GLOBAL, 0);
+    set_led(12, lfo_sync ? On : Off);
 
     // key-sync
     uint8_t key_sync = minidexed->GetVoiceParameter(params[KEY_SYNC].idx, OP_CODE_GLOBAL, 0);
-    set_led(12, key_sync ? On : Off);
+    // set_led(13, key_sync ? On : Off);
+    set_led(13, Off); // errata
     
     // f-mode
     uint8_t f_mode = minidexed->GetVoiceParameter(params[F_MODE].idx, op_active, 0);
-    set_led(13, pixel_fade(f_mode));
+    set_led(14, pixel_fade(f_mode));
     
     // curves (if selected operator is disabled, flood curve LEDs blue to indicate disable state)
     uint8_t selected_op_enabled = minidexed->GetVoiceParameter(params[OP_ENABLE].idx, op_active, 0);
@@ -245,20 +246,20 @@ bool render_leds(void){
     } else {
         uint8_t l_curve = minidexed->GetVoiceParameter(params[L_CURVE].idx, op_active, 0);
         uint8_t r_curve = minidexed->GetVoiceParameter(params[R_CURVE].idx, op_active, 0);
-        set_led(14, r_curve == 0 ? On : Off);
-        set_led(15, l_curve == 0 ? On : Off);
-        set_led(16, l_curve == 1 ? On : Off);
-        set_led(17, r_curve == 1 ? On : Off);
-        set_led(18, r_curve == 2 ? On : Off);
-        set_led(19, l_curve == 2 ? On : Off);
-        set_led(20, l_curve == 3 ? On : Off);
-        set_led(21, r_curve == 3 ? On : Off);
+        set_led(15, r_curve == 0 ? On : Off);
+        set_led(16, l_curve == 0 ? On : Off);
+        set_led(17, l_curve == 1 ? On : Off);
+        set_led(18, r_curve == 1 ? On : Off);
+        set_led(19, r_curve == 2 ? On : Off);
+        set_led(20, l_curve == 2 ? On : Off);
+        set_led(21, l_curve == 3 ? On : Off);
+        set_led(22, r_curve == 3 ? On : Off);
     }
 
     // led bars
     if(ui_mode == UI_MODE_PLAY){
         if(param_active == PARAM_NONE){
-            for(unsigned i = 22; i< NUM_LED; i++){
+            for(unsigned i = 23; i< NUM_LED; i++){
                 set_led(i, Off);
             }
         } else if(param_active == PARAM_VOLUME) {

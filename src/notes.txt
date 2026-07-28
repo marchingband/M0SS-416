@@ -1,3 +1,7 @@
+errata
+key-sync led bad, shows on LED display instead.
+
+
 baud rate is 115200
 
 compile:
