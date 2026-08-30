@@ -684,7 +684,7 @@ void CMIDIDevice::HandleSystemExclusive(const uint8_t* pMessage, const size_t nL
   }
 }
 
-void CMIDIDevice::SendSystemExclusiveVoice(uint8_t nVoice, const std::string& deviceName, unsigned nCable, uint8_t nTG)
+bool CMIDIDevice::SendSystemExclusiveVoice(uint8_t nVoice, const std::string& deviceName, unsigned nCable, uint8_t nTG)
 {
 	// Example: F0 43 20 00 F7
     uint8_t voicedump[163];
@@ -693,7 +693,9 @@ void CMIDIDevice::SendSystemExclusiveVoice(uint8_t nVoice, const std::string& de
     if (Iterator != s_DeviceMap.end()) {
         Iterator->second->Send(voicedump, sizeof(voicedump), nCable);
         LOGDBG("Send SYSEX voice dump %u to \"%s\"", nVoice, deviceName.c_str());
+        return true;
     } else {
         LOGWARN("No device found in s_DeviceMap for name: %s", deviceName.c_str());
+        return false;
     }
 }

@@ -1971,6 +1971,16 @@ void CMiniDexed::getSysExVoiceDump(uint8_t* dest, uint8_t nTG)
 	dest[162] = 0xF7; // SysEx end
 }
 
+bool CMiniDexed::DumpCurrentVoiceSysEx(unsigned nTG)
+{
+	if (nTG >= m_nToneGenerators)
+	{
+		return false;
+	}
+
+	return m_SerialMIDI.SendSystemExclusiveVoice((uint8_t)m_nProgram[nTG], m_SerialMIDI.GetDeviceName(), 0, (uint8_t)nTG);
+}
+
 void CMiniDexed::setOPMask(uint8_t uchOPMask, uint8_t nTG)
 {
 	m_uchOPMask[nTG] = uchOPMask;

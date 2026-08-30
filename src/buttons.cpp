@@ -59,6 +59,7 @@ static int s_PresetBankCount = 0;
 static int s_PresetBankPos = 0;
 static volatile int s_MicrotuningEncoderDelta = 0;
 static bool s_EncoderMiddleCDown = false;
+static bool s_VoiceDumpChordFired = false;
 
 static const int EncoderPreviewNote = 60; // Middle C
 static const uint8_t EncoderPreviewVelocity = 100;
@@ -245,6 +246,29 @@ static bool handle_encoder_press(void)
     return false;
 }
 
+static bool handle_voice_dump_chord(int num)
+{
+    if (s_VoiceDumpChordFired) {
+        return num == BUTTON_NUM_ALT || num == BUTTON_NUM_FMODE;
+    }
+
+    if ((num == BUTTON_NUM_ALT || num == BUTTON_NUM_FMODE)
+        && alt_held()
+        && button_pushes[BUTTON_NUM_FMODE] == 1) {
+        s_VoiceDumpChordFired = true;
+        if (minidexed->DumpCurrentVoiceSysEx(0)) {
+            led_request_flash_success();
+            CLogger::Get ()->Write (FromButtons, LogDebug, "sent current voice sysex dump");
+        } else {
+            led_request_flash_failure();
+            CLogger::Get ()->Write (FromButtons, LogWarning, "failed to send current voice sysex dump");
+        }
+        return true;
+    }
+
+    return false;
+}
+
 void process_pending_microtuning(void)
 {
     int delta = s_MicrotuningEncoderDelta;
@@ -407,6 +431,10 @@ void handle_encoder(bool up){
 
 
 void handle_button_press(int num){
+    if (handle_voice_dump_chord(num)) {
+        return;
+    }
+
     if (ccmap_is_learning()) {
         if (num == BUTTON_NUM_ALT) {
             ccmap_alt_pressed();
@@ -652,6 +680,9 @@ void process_buttons(void){
                         encoder_preview_note_off();
                     } else {
                         CLogger::Get ()->Write (FromButtons, LogDebug, "button %d released", i);
+                        if (i == BUTTON_NUM_ALT || i == BUTTON_NUM_FMODE) {
+                            s_VoiceDumpChordFired = false;
+                        }
                         if(i == BUTTON_NUM_ALT){
                             ccmap_alt_released();
                         }
