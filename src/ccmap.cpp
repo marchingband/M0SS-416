@@ -135,6 +135,12 @@ static const TTarget s_Targets[] = {
 
 	TG_TARGET("Volume", CMiniDexed::TGParameterVolume, 0, 127, true),
 	{ "Microtuning", TargetMicrotuning, true, 0, 99, 0, false, CMiniDexed::TGParameterUnknown, CMiniDexed::ParameterUnknown, ControllerNone, TargetActionNone },
+	GLOBAL_TARGET("CompressorEnable", CMiniDexed::ParameterCompressorEnable, 0, 1, true),
+	GLOBAL_TARGET("ReverbEnable", CMiniDexed::ParameterReverbEnable, 0, 1, true),
+	GLOBAL_TARGET("ReverbHighDamp", CMiniDexed::ParameterReverbHighDamp, 0, 99, true),
+	GLOBAL_TARGET("ReverbLowDamp", CMiniDexed::ParameterReverbLowDamp, 0, 99, true),
+	GLOBAL_TARGET("ReverbLowPass", CMiniDexed::ParameterReverbLowPass, 0, 99, true),
+	GLOBAL_TARGET("ReverbDiffusion", CMiniDexed::ParameterReverbDiffusion, 0, 99, true),
 	GLOBAL_TARGET("ReverbMix", CMiniDexed::ParameterReverbLevel, 0, 99, true),
 	GLOBAL_TARGET("ReverbTime", CMiniDexed::ParameterReverbSize, 0, 99, true),
 
