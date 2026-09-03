@@ -1958,7 +1958,8 @@ void CMiniDexed::getSysExVoiceDump(uint8_t* dest, uint8_t nTG)
 
 	dest[0] = 0xF0; // SysEx start
 	dest[1] = 0x43; // ID=Yamaha
-	dest[2] = 0x00 | m_nMIDIChannel[nTG]; // 0x0c Sub-status 0 and MIDI channel
+	unsigned nSysExChannel = m_nMIDIChannel[nTG] < CMIDIDevice::Channels ? m_nMIDIChannel[nTG] : 0;
+	dest[2] = 0x00 | nSysExChannel; // Sub-status 0 and MIDI channel
 	dest[3] = 0x00; // Format number (0=1 voice)
 	dest[4] = 0x01; // Byte count MSB
 	dest[5] = 0x1B; // Byte count LSB
