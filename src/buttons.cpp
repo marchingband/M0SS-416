@@ -513,6 +513,10 @@ void handle_button_press(int num){
         case BUTTON_NUM_KEY_SYNC:{
             if(alt_held()){
                 param_active = TRANSPOSE;
+            } else if (m0ss_config_get_hardware_revision() >= 1) {
+                bool key_sync = minidexed->GetVoiceParameter(params[KEY_SYNC].idx, OP_CODE_GLOBAL, 0);
+                key_sync = !key_sync;
+                minidexed->SetVoiceParameter(params[KEY_SYNC].idx, key_sync, OP_CODE_GLOBAL, 0);
             } else {
                 param_active = KEY_SYNC;
             }

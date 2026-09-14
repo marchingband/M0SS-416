@@ -14,6 +14,7 @@ static const char ConfigTempPath[] = "SD:/m0ss-config.tmp";
 
 static std::string s_ConfigText;
 static bool s_bLoaded = false;
+static int s_HardwareRevision = 0;
 static volatile bool s_bDirty = false;
 static volatile unsigned s_nSaveDelayTicks = 0;
 static const unsigned SaveDelayTicks = 500;
@@ -69,6 +70,16 @@ void m0ss_config_init(void)
 		s_nSaveDelayTicks = SaveDelayTicks;
 	}
 	s_bLoaded = true;
+	s_HardwareRevision = m0ss_config_get_number("HardwareRevision", 0);
+}
+
+int m0ss_config_get_hardware_revision(void)
+{
+	if (!s_bLoaded)
+	{
+		m0ss_config_init();
+	}
+	return s_HardwareRevision;
 }
 
 bool m0ss_config_get_number(const char *pName, int *pValue)

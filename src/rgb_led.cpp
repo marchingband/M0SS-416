@@ -9,6 +9,7 @@
 #include "rgb_led.h"
 #include "buttons.h"
 #include "ccmap.h"
+#include "m0ssconfig.h"
 
 static const char FromLED[] = "LED";
 
@@ -230,8 +231,8 @@ bool render_leds(void){
 
     // key-sync
     uint8_t key_sync = minidexed->GetVoiceParameter(params[KEY_SYNC].idx, OP_CODE_GLOBAL, 0);
-    // set_led(13, key_sync ? On : Off);
-    set_led(13, Off); // errata
+    // v1.0 errata: keep the KEY_SYNC LED off.
+    set_led(13, m0ss_config_get_hardware_revision() >= 1 && key_sync ? On : Off);
     
     // f-mode
     uint8_t f_mode = minidexed->GetVoiceParameter(params[F_MODE].idx, op_active, 0);
