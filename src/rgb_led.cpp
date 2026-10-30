@@ -236,7 +236,7 @@ bool render_leds(void){
     
     // f-mode
     uint8_t f_mode = minidexed->GetVoiceParameter(params[F_MODE].idx, op_active, 0);
-    set_led(14, pixel_fade(f_mode));
+    set_led(14, f_mode ? On : Off);
     
     // curves (if selected operator is disabled, flood curve LEDs blue to indicate disable state)
     uint8_t selected_op_enabled = minidexed->GetVoiceParameter(params[OP_ENABLE].idx, op_active, 0);
