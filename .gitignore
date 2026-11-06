@@ -51,12 +51,12 @@ CMSIS_5
 circle-stdlib
 Synth_Dexed
 
-# macOS metadata
-.DS_Store
-
 #Agents
 .codex
 
 #sdcoard overide
 !/sdcard/
 !/sdcard/**
+
+# macOS metadata (also exclude it from sdcard)
+.DS_Store
