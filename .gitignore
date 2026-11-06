@@ -39,7 +39,6 @@ arm-gnu-*
 # Build artifacts
 kernel*
 MiniDexed*
-sdcard
 *.zip
 *.img
 
@@ -52,5 +51,12 @@ CMSIS_5
 circle-stdlib
 Synth_Dexed
 
-# Build directories
-minidexed_*.DS_Store
+# macOS metadata
+.DS_Store
+
+#Agents
+.codex
+
+#sdcoard overide
+!/sdcard/
+!/sdcard/**
