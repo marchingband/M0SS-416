@@ -54,6 +54,9 @@ Synth_Dexed
 #Agents
 .codex
 
+# Local flashing script
+/flash.sh
+
 #sdcoard overide
 !/sdcard/
 !/sdcard/**
