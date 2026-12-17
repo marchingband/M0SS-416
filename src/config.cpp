@@ -39,13 +39,15 @@ void CConfig::Load (void)
 	// Number of Tone Generators and Polyphony
 	m_nToneGenerators = m_Properties.GetNumber ("ToneGenerators", DefToneGenerators);
 	m_nPolyphony = m_Properties.GetNumber ("Polyphony", DefaultNotes);
-	// At present there are only two options for tone generators: min or max
-	// and for the Pi 1,2,3 these are the same anyway.
-	if ((m_nToneGenerators != MinToneGenerators) && (m_nToneGenerators != AllToneGenerators))
+#if defined(ARM_ALLOW_MULTI_CORE) && RASPPI <= 3
+	if (m_nToneGenerators < MinToneGenerators || m_nToneGenerators > AllToneGenerators)
+#else
+	if (m_nToneGenerators != MinToneGenerators && m_nToneGenerators != AllToneGenerators)
+#endif
 	{
 		m_nToneGenerators = DefToneGenerators;
 	}
-	if (m_nPolyphony > MaxNotes)
+	if (m_nPolyphony == 0 || m_nPolyphony > MaxNotes)
 	{
 		m_nPolyphony = DefaultNotes;
 	}

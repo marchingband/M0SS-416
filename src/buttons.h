@@ -178,6 +178,8 @@ const struct param_t params[] = {
     {1, 21, false}		// DEXED_OP_ENABLE
 };
 
+unsigned buttons_selected_tg();
+bool buttons_show_tone_generators();
 void scan_buttons(void);
 void process_buttons(void);
 void process_pending_microtuning(void);

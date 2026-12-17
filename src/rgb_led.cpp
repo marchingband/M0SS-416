@@ -210,14 +210,14 @@ bool render_leds(void){
         }
     } else {
         for (unsigned op = 0; op < 6; op++) {
-            uint8_t op_enabled = minidexed->GetVoiceParameter(params[OP_ENABLE].idx, op, 0);
+            uint8_t op_enabled = minidexed->GetVoiceParameter(params[OP_ENABLE].idx, op, buttons_selected_tg());
             struct Pixel op_pixel = (op_active == (int) op) ? On : (op_enabled ? Off : Blue);
             set_led(5 - op, op_pixel); // OP1..OP6 map to LED7..LED2
         }
     }
 
     // lfo waveform
-    uint8_t lfo_wav = minidexed->GetVoiceParameter(params[LFO_WAVE].idx, OP_CODE_GLOBAL, 0);
+    uint8_t lfo_wav = minidexed->GetVoiceParameter(params[LFO_WAVE].idx, OP_CODE_GLOBAL, buttons_selected_tg());
     set_led(6, lfo_wav == 0 ? On : Off);
     set_led(7, lfo_wav == 1 ? On : Off);
     set_led(8, lfo_wav == 2 ? On : Off);
@@ -226,27 +226,27 @@ bool render_leds(void){
     set_led(11, lfo_wav == 5 ? On : Off);
     
     // lfo-sync // bodged over in v0.2
-    uint8_t lfo_sync = minidexed->GetVoiceParameter(params[LFO_SYNC].idx, OP_CODE_GLOBAL, 0);
+    uint8_t lfo_sync = minidexed->GetVoiceParameter(params[LFO_SYNC].idx, OP_CODE_GLOBAL, buttons_selected_tg());
     set_led(12, lfo_sync ? On : Off);
 
     // key-sync
-    uint8_t key_sync = minidexed->GetVoiceParameter(params[KEY_SYNC].idx, OP_CODE_GLOBAL, 0);
+    uint8_t key_sync = minidexed->GetVoiceParameter(params[KEY_SYNC].idx, OP_CODE_GLOBAL, buttons_selected_tg());
     // v1.0 errata: keep the KEY_SYNC LED off.
     set_led(13, m0ss_config_get_hardware_revision() >= 1 && key_sync ? On : Off);
     
     // f-mode
-    uint8_t f_mode = minidexed->GetVoiceParameter(params[F_MODE].idx, op_active, 0);
+    uint8_t f_mode = minidexed->GetVoiceParameter(params[F_MODE].idx, op_active, buttons_selected_tg());
     set_led(14, f_mode ? On : Off);
     
     // curves (if selected operator is disabled, flood curve LEDs blue to indicate disable state)
-    uint8_t selected_op_enabled = minidexed->GetVoiceParameter(params[OP_ENABLE].idx, op_active, 0);
+    uint8_t selected_op_enabled = minidexed->GetVoiceParameter(params[OP_ENABLE].idx, op_active, buttons_selected_tg());
     if (!selected_op_enabled) {
         for (unsigned i = 14; i <= 21; i++) {
             set_led(i, Blue);
         }
     } else {
-        uint8_t l_curve = minidexed->GetVoiceParameter(params[L_CURVE].idx, op_active, 0);
-        uint8_t r_curve = minidexed->GetVoiceParameter(params[R_CURVE].idx, op_active, 0);
+        uint8_t l_curve = minidexed->GetVoiceParameter(params[L_CURVE].idx, op_active, buttons_selected_tg());
+        uint8_t r_curve = minidexed->GetVoiceParameter(params[R_CURVE].idx, op_active, buttons_selected_tg());
         set_led(15, r_curve == 0 ? On : Off);
         set_led(16, l_curve == 0 ? On : Off);
         set_led(17, l_curve == 1 ? On : Off);
@@ -264,12 +264,12 @@ bool render_leds(void){
                 set_led(i, Off);
             }
         } else if(param_active == PARAM_VOLUME) {
-            uint8_t val = (uint8_t) minidexed->GetTGParameter(CMiniDexed::TGParameterVolume, 0);
+            uint8_t val = (uint8_t) minidexed->GetTGParameter(CMiniDexed::TGParameterVolume, buttons_selected_tg());
             set_number_display(val, On);
         } else if(param_active == PARAM_MICROTUNING) {
             set_number_display((uint8_t) minidexed->GetMicrotuningScaleID(), On);
         } else if(param_active == PARAM_MIDI_CHANNEL) {
-            int channel = minidexed->GetTGParameter(CMiniDexed::TGParameterMIDIChannel, 0);
+            int channel = minidexed->GetTGParameter(CMiniDexed::TGParameterMIDIChannel, buttons_selected_tg());
             uint8_t display = channel == CMIDIDevice::OmniMode ? 0 : (channel < CMIDIDevice::Channels ? channel + 1 : 0);
             set_number_display(display, On);
         } else if(param_active == PARAM_REVERB_LEVEL) {
@@ -278,12 +278,12 @@ bool render_leds(void){
             set_number_display((uint8_t) minidexed->GetParameter(CMiniDexed::ParameterReverbSize), On);
         } else {
             param_t param = params[param_active];
-            uint8_t val = minidexed->GetVoiceParameter(param.idx, param.is_global ? OP_CODE_GLOBAL : op_active, 0);
+            uint8_t val = minidexed->GetVoiceParameter(param.idx, param.is_global ? OP_CODE_GLOBAL : op_active, buttons_selected_tg());
             set_number_display(val, On);
         }
     } else if(ui_mode == UI_MODE_LOAD){
         if (load_source_mode == LOAD_SOURCE_PRESET) {
-            unsigned program = minidexed->GetTGParameter(CMiniDexed::TGParameterProgram, 0);
+            unsigned program = minidexed->GetTGParameter(CMiniDexed::TGParameterProgram, buttons_selected_tg());
             if (program >= CSysExFileLoader::VoicesPerBank) {
                 program = CSysExFileLoader::VoicesPerBank - 1;
             }
@@ -317,6 +317,29 @@ bool render_leds(void){
         // Cursor blinks red when on; when off keep base occupancy color unchanged.
         if (((s_SaveBlinkCounter++) % 300) < 150) {
             set_ones_digit(ones, Red);
+        }
+    }
+
+    // Show parts 1–6 on the corresponding columns of the bottom digit row.
+    if (buttons_show_tone_generators()) {
+        const unsigned count = minidexed->GetToneGeneratorCount();
+        const unsigned selected = buttons_selected_tg();
+        const unsigned mask = minidexed->GetEnabledToneGeneratorMask();
+        for (unsigned digit = 0; digit < 10; ++digit) {
+            set_led(TensRowLEDs[digit], Off);
+            set_ones_digit(digit, Off);
+        }
+        for (unsigned part = 0; part < count && part < M0SSTG::MaxParts; ++part) {
+            using M0SSTG::Color;
+            struct Pixel pixel = Off;
+            switch (M0SSTG::Led(part, count, selected, mask)) {
+                case Color::Enabled: pixel = {0, 3, 0}; break;
+                case Color::Disabled: pixel = {2, 0, 0}; break;
+                case Color::SelectedEnabled: pixel = Green; break;
+                case Color::SelectedDisabled: pixel = Red; break;
+                case Color::Dark: break;
+            }
+            set_ones_digit(part + 1, pixel);
         }
     }
 

@@ -63,7 +63,29 @@ static bool s_VoiceDumpChordFired = false;
 
 static const int EncoderPreviewNote = 60; // Middle C
 static const uint8_t EncoderPreviewVelocity = 100;
-static const unsigned EncoderPreviewTG = 0;
+static unsigned s_EncoderPreviewTG = 0;
+static unsigned s_SelectedTG = 0;
+static bool s_ShowTG = false;
+static unsigned s_TGDisplayStart = 0;
+static M0SSTG::Gesture s_TGGesture;
+
+unsigned buttons_selected_tg()
+{
+    return s_SelectedTG;
+}
+
+bool buttons_show_tone_generators()
+{
+    if (!s_ShowTG) return false;
+    if (CTimer::GetClockTicks() - s_TGDisplayStart >= M0SSTG::DisplayUs) s_ShowTG = false;
+    return s_ShowTG;
+}
+
+static void show_tone_generators(unsigned now)
+{
+    s_TGDisplayStart = now;
+    s_ShowTG = true;
+}
 
 static unsigned midi_channel_to_display(unsigned nChannel)
 {
@@ -83,9 +105,11 @@ static uint8_t display_to_midi_channel(int nValue)
 
 static void persist_current_patch(void)
 {
+    // The legacy SD setting restores TG1 only. Do not overwrite it when editing another part.
+    if (s_SelectedTG != 0) return;
     if (ui_mode == UI_MODE_LOAD && load_source_mode == LOAD_SOURCE_PRESET) {
         m0ss_config_set_number("CurBank", load_preset_bank_display);
-        m0ss_config_set_number("CurPatch", minidexed->GetTGParameter(CMiniDexed::TGParameterProgram, 0));
+        m0ss_config_set_number("CurPatch", minidexed->GetTGParameter(CMiniDexed::TGParameterProgram, s_SelectedTG));
     } else if (ui_mode == UI_MODE_LOAD && load_source_mode == LOAD_SOURCE_USERSLOT) {
         m0ss_config_set_number("CurBank", 0);
         m0ss_config_set_number("CurPatch", load_user_slot_selected);
@@ -95,7 +119,8 @@ static void persist_current_patch(void)
 static void encoder_preview_note_on(void)
 {
     if (minidexed != nullptr && !s_EncoderMiddleCDown) {
-        minidexed->keydown(EncoderPreviewNote, EncoderPreviewVelocity, EncoderPreviewTG);
+        s_EncoderPreviewTG = s_SelectedTG;
+        minidexed->keydown(EncoderPreviewNote, EncoderPreviewVelocity, s_EncoderPreviewTG);
         s_EncoderMiddleCDown = true;
     }
 }
@@ -103,7 +128,7 @@ static void encoder_preview_note_on(void)
 static void encoder_preview_note_off(void)
 {
     if (minidexed != nullptr && s_EncoderMiddleCDown) {
-        minidexed->keyup(EncoderPreviewNote, EncoderPreviewTG);
+        minidexed->keyup(EncoderPreviewNote, s_EncoderPreviewTG);
         s_EncoderMiddleCDown = false;
     }
 }
@@ -127,7 +152,7 @@ static void refresh_preset_bank_cache(void)
     }
 
     if (s_PresetBankCount > 0) {
-        int current_bank = minidexed->GetTGParameter(CMiniDexed::TGParameterVoiceBank, 0);
+        int current_bank = minidexed->GetTGParameter(CMiniDexed::TGParameterVoiceBank, s_SelectedTG);
         for (int i = 0; i < s_PresetBankCount; i++) {
             if (s_PresetBanks[i] == current_bank) {
                 s_PresetBankPos = i;
@@ -173,14 +198,14 @@ static void align_preset_mode_selection(void)
         return;
     }
 
-    int program = minidexed->GetTGParameter(CMiniDexed::TGParameterProgram, 0);
+    int program = minidexed->GetTGParameter(CMiniDexed::TGParameterProgram, s_SelectedTG);
     if (program < 0) program = 0;
     if (program >= (int) CSysExFileLoader::VoicesPerBank) {
         program = CSysExFileLoader::VoicesPerBank - 1;
     }
 
-    minidexed->SetTGParameter(CMiniDexed::TGParameterVoiceBank, s_PresetBanks[s_PresetBankPos], 0);
-    minidexed->SetTGParameter(CMiniDexed::TGParameterProgram, program, 0);
+    minidexed->SetTGParameter(CMiniDexed::TGParameterVoiceBank, s_PresetBanks[s_PresetBankPos], s_SelectedTG);
+    minidexed->SetTGParameter(CMiniDexed::TGParameterProgram, program, s_SelectedTG);
     load_preset_bank_display = s_PresetBankPos + 1;
 }
 
@@ -194,7 +219,7 @@ static void enter_load_mode(void)
 
     if (load_source_mode == LOAD_SOURCE_PRESET) {
         if (s_PresetBankCount > 0) {
-            int current_bank = minidexed->GetTGParameter(CMiniDexed::TGParameterVoiceBank, 0);
+            int current_bank = minidexed->GetTGParameter(CMiniDexed::TGParameterVoiceBank, s_SelectedTG);
             for (int i = 0; i < s_PresetBankCount; i++) {
                 if (s_PresetBanks[i] == current_bank) {
                     s_PresetBankPos = i;
@@ -225,7 +250,7 @@ static bool load_selected_patch(void)
 
     if (load_user_slot_selected >= 0 && load_user_slot_selected <= 99
         && minidexed->IsUserSlotPopulated((unsigned) load_user_slot_selected)
-        && minidexed->LoadUserSlot((unsigned) load_user_slot_selected, 0)) {
+        && minidexed->LoadUserSlot((unsigned) load_user_slot_selected, s_SelectedTG)) {
         load_user_slot_loaded = load_user_slot_selected;
         persist_current_patch();
         return true;
@@ -237,7 +262,7 @@ static bool load_selected_patch(void)
 static bool handle_encoder_press(void)
 {
     if (ui_mode == UI_MODE_SAVE) {
-        minidexed->SaveUserSlot((unsigned) load_user_slot_selected, 0);
+        minidexed->SaveUserSlot((unsigned) load_user_slot_selected, s_SelectedTG);
         ui_mode = UI_MODE_PLAY;
         CLogger::Get ()->Write (FromButtons, LogDebug, "save slot %d and exit UI_MODE_SAVE", load_user_slot_selected);
         return true;
@@ -256,7 +281,7 @@ static bool handle_voice_dump_chord(int num)
         && alt_held()
         && button_pushes[BUTTON_NUM_FMODE] == 1) {
         s_VoiceDumpChordFired = true;
-        if (minidexed->DumpCurrentVoiceSysEx(0)) {
+        if (minidexed->DumpCurrentVoiceSysEx(s_SelectedTG)) {
             led_request_flash_success();
             CLogger::Get ()->Write (FromButtons, LogDebug, "sent current voice sysex dump");
         } else {
@@ -290,6 +315,8 @@ void process_pending_microtuning(void)
 }
 
 void handle_encoder(bool up){
+    if (s_TGGesture.Pending()) return;
+    s_ShowTG = false;
     // CLogger::Get ()->Write (FromButtons, LogDebug, "handle_encoder %s", up ? "up" : "down");
     static u64 last_encoder_click = 0;
     CLogger::Get ()->Write (FromButtons, LogDebug, "ui_mode is %d", ui_mode);
@@ -306,23 +333,23 @@ void handle_encoder(bool up){
             }
             return;
         } else if(param_active == PARAM_VOLUME){
-            int val = minidexed->GetTGParameter(CMiniDexed::TGParameterVolume, 0);
+            int val = minidexed->GetTGParameter(CMiniDexed::TGParameterVolume, s_SelectedTG);
             if(up){
                 val += (val < 127);
             } else {
                 val -= (val > 0);
             }
-            minidexed->SetTGParameter(CMiniDexed::TGParameterVolume, val, 0);
+            minidexed->SetTGParameter(CMiniDexed::TGParameterVolume, val, s_SelectedTG);
             return;
         } else if(param_active == PARAM_MIDI_CHANNEL){
-            int val = (int) midi_channel_to_display(minidexed->GetTGParameter(CMiniDexed::TGParameterMIDIChannel, 0));
+            int val = (int) midi_channel_to_display(minidexed->GetTGParameter(CMiniDexed::TGParameterMIDIChannel, s_SelectedTG));
             if(up){
                 val += (val < 16);
             } else {
                 val -= (val > 0);
             }
-            minidexed->SetMIDIChannel(display_to_midi_channel(val), 0);
-            m0ss_config_set_number("MIDIChan", val);
+            minidexed->SetMIDIChannel(display_to_midi_channel(val), s_SelectedTG);
+            if (s_SelectedTG == 0) m0ss_config_set_number("MIDIChan", val);
             return;
         } else if(param_active == PARAM_REVERB_LEVEL){
             int val = minidexed->GetParameter(CMiniDexed::ParameterReverbLevel);
@@ -347,14 +374,14 @@ void handle_encoder(bool up){
         } else {
             struct param_t param = params[param_active];
             uint8_t op_code = param.is_global ? OP_CODE_GLOBAL : op_active;
-            uint8_t val = minidexed->GetVoiceParameter(param.idx, op_code, 0);
+            uint8_t val = minidexed->GetVoiceParameter(param.idx, op_code, s_SelectedTG);
             CLogger::Get ()->Write (FromButtons, LogDebug, "change param");
             if(up){
                 val += val < param.max;
             } else {
                 val -= val > 0;
             }
-            minidexed->SetVoiceParameter(param.idx, val, op_code, 0);
+            minidexed->SetVoiceParameter(param.idx, val, op_code, s_SelectedTG);
         }
     } else if (ui_mode == UI_MODE_LOAD){
         if (load_source_mode == LOAD_SOURCE_PRESET) {
@@ -362,7 +389,7 @@ void handle_encoder(bool up){
                 return;
             }
 
-            int program = minidexed->GetTGParameter(CMiniDexed::TGParameterProgram, 0);
+            int program = minidexed->GetTGParameter(CMiniDexed::TGParameterProgram, s_SelectedTG);
             bool changed = false;
             if (up) {
                 program++;
@@ -397,15 +424,15 @@ void handle_encoder(bool up){
             if (!changed) {
                 return;
             }
-            minidexed->SetTGParameter(CMiniDexed::TGParameterVoiceBank, s_PresetBanks[s_PresetBankPos], 0);
-            minidexed->SetTGParameter(CMiniDexed::TGParameterProgram, program, 0);
+            minidexed->SetTGParameter(CMiniDexed::TGParameterVoiceBank, s_PresetBanks[s_PresetBankPos], s_SelectedTG);
+            minidexed->SetTGParameter(CMiniDexed::TGParameterProgram, program, s_SelectedTG);
             load_preset_bank_display = s_PresetBankPos + 1;
             persist_current_patch();
         } else {
             int next = find_next_populated_user_slot(load_user_slot_selected, up);
             if (next >= 0) {
                 load_user_slot_selected = next;
-                if (minidexed->LoadUserSlot((unsigned) load_user_slot_selected, 0)) {
+                if (minidexed->LoadUserSlot((unsigned) load_user_slot_selected, s_SelectedTG)) {
                     load_user_slot_loaded = load_user_slot_selected;
                     persist_current_patch();
                 }
@@ -458,6 +485,7 @@ void handle_button_press(int num){
         return;
     }
 
+    if (num != BUTTON_NUM_ALT) s_ShowTG = false;
     switch(num){
         case BUTTON_NUM_PEG_RATE_1:
             param_active = alt_held() ? PEG_RATE_1 : PEG_LVL_1;
@@ -514,9 +542,9 @@ void handle_button_press(int num){
             if(alt_held()){
                 param_active = TRANSPOSE;
             } else if (m0ss_config_get_hardware_revision() >= 1) {
-                bool key_sync = minidexed->GetVoiceParameter(params[KEY_SYNC].idx, OP_CODE_GLOBAL, 0);
+                bool key_sync = minidexed->GetVoiceParameter(params[KEY_SYNC].idx, OP_CODE_GLOBAL, s_SelectedTG);
                 key_sync = !key_sync;
-                minidexed->SetVoiceParameter(params[KEY_SYNC].idx, key_sync, OP_CODE_GLOBAL, 0);
+                minidexed->SetVoiceParameter(params[KEY_SYNC].idx, key_sync, OP_CODE_GLOBAL, s_SelectedTG);
             } else {
                 param_active = KEY_SYNC;
             }
@@ -532,9 +560,9 @@ void handle_button_press(int num){
             if(alt_held()){
                 param_active = PMS;
             } else {
-                bool lfo_sync = minidexed->GetVoiceParameter(params[LFO_SYNC].idx, OP_CODE_GLOBAL, 0);
+                bool lfo_sync = minidexed->GetVoiceParameter(params[LFO_SYNC].idx, OP_CODE_GLOBAL, s_SelectedTG);
                 lfo_sync = !lfo_sync;
-                minidexed->SetVoiceParameter(params[LFO_SYNC].idx, lfo_sync, OP_CODE_GLOBAL, 0);
+                minidexed->SetVoiceParameter(params[LFO_SYNC].idx, lfo_sync, OP_CODE_GLOBAL, s_SelectedTG);
             }
             break;
         }
@@ -544,18 +572,18 @@ void handle_button_press(int num){
                 break;
             }
             struct param_t param = params[LFO_WAVE];
-            uint8_t lfo_wave = minidexed->GetVoiceParameter(param.idx, OP_CODE_GLOBAL, 0);
+            uint8_t lfo_wave = minidexed->GetVoiceParameter(param.idx, OP_CODE_GLOBAL, s_SelectedTG);
             lfo_wave = lfo_wave < param.max ? lfo_wave + 1 : 0;
-            minidexed->SetVoiceParameter(param.idx, lfo_wave, OP_CODE_GLOBAL, 0);
+            minidexed->SetVoiceParameter(param.idx, lfo_wave, OP_CODE_GLOBAL, s_SelectedTG);
             break;
         }
         case BUTTON_NUM_OP:{
             if(alt_held()){
                 param_active = ALGO;
                 // struct param_t param = params[ALGO];
-                // uint8_t algo = minidexed->GetVoiceParameter(param.idx, OP_CODE_GLOBAL, 0);
+                // uint8_t algo = minidexed->GetVoiceParameter(param.idx, OP_CODE_GLOBAL, s_SelectedTG);
                 // algo = algo < param.max ? algo + 1 : 0;
-                // minidexed->SetVoiceParameter(param.idx, algo, OP_CODE_GLOBAL, 0);
+                // minidexed->SetVoiceParameter(param.idx, algo, OP_CODE_GLOBAL, s_SelectedTG);
             } else {
                 op_active = op_active < 5 ? op_active + 1 : 0;
             }
@@ -563,17 +591,17 @@ void handle_button_press(int num){
         }
         case BUTTON_NUM_FMODE:{
             struct param_t param = params[F_MODE];
-            uint8_t f_mode = minidexed->GetVoiceParameter(param.idx, op_active, 0);
+            uint8_t f_mode = minidexed->GetVoiceParameter(param.idx, op_active, s_SelectedTG);
             f_mode = f_mode < param.max ? f_mode + 1 : 0;
-            minidexed->SetVoiceParameter(param.idx, f_mode, op_active, 0);
+            minidexed->SetVoiceParameter(param.idx, f_mode, op_active, s_SelectedTG);
             break;
         }
         case BUTTON_NUM_LEVEL:
             if (alt_held()) {
                 struct param_t param = params[OP_ENABLE];
-                uint8_t op_enable = minidexed->GetVoiceParameter(param.idx, op_active, 0);
+                uint8_t op_enable = minidexed->GetVoiceParameter(param.idx, op_active, s_SelectedTG);
                 op_enable = op_enable == 0 ? 1 : 0;
-                minidexed->SetVoiceParameter(param.idx, op_enable, op_active, 0);
+                minidexed->SetVoiceParameter(param.idx, op_enable, op_active, s_SelectedTG);
             } else {
                 param_active = LVL;
             }
@@ -593,9 +621,9 @@ void handle_button_press(int num){
                 break;
             }
             struct param_t param = params[L_CURVE];
-            uint8_t l_curve = minidexed->GetVoiceParameter(param.idx, op_active, 0);
+            uint8_t l_curve = minidexed->GetVoiceParameter(param.idx, op_active, s_SelectedTG);
             l_curve = l_curve < param.max ? l_curve + 1 : 0;
-            minidexed->SetVoiceParameter(param.idx, l_curve, op_active, 0);
+            minidexed->SetVoiceParameter(param.idx, l_curve, op_active, s_SelectedTG);
             break;
         }
         case BUTTON_NUM_RCURVE: {
@@ -604,9 +632,9 @@ void handle_button_press(int num){
                 break;
             }
             struct param_t param = params[R_CURVE];
-            uint8_t r_curve = minidexed->GetVoiceParameter(param.idx, op_active, 0);
+            uint8_t r_curve = minidexed->GetVoiceParameter(param.idx, op_active, s_SelectedTG);
             r_curve = r_curve < param.max ? r_curve + 1 : 0;
-            minidexed->SetVoiceParameter(param.idx, r_curve, op_active, 0);
+            minidexed->SetVoiceParameter(param.idx, r_curve, op_active, s_SelectedTG);
             break;
         }
         case BUTTON_NUM_BRKP:
@@ -642,6 +670,12 @@ void handle_button_press(int num){
 }
 
 void process_buttons(void){
+    const unsigned now = CTimer::GetClockTicks();
+    if (!button_state[BUTTON_NUM_ENCODER]
+        && s_TGGesture.Update(now) == M0SSTG::Action::Toggle) {
+        minidexed->ToggleToneGenerator(s_SelectedTG);
+        show_tone_generators(now);
+    }
     for (int i =0; i< NUM_BUTTONS; i++)
     {
         bool state = button_state[i];
@@ -656,8 +690,11 @@ void process_buttons(void){
                     button_state[i] = 0;
                     button_time[i] = now;
                     if(i == BUTTON_NUM_ENCODER){
-                        CLogger::Get ()->Write (FromButtons, LogDebug, "encoder pushed");
-                        if (!handle_encoder_press()) {
+                        if (minidexed->CanUsePanelToneGenerators() && alt_held()
+                            && ui_mode == UI_MODE_PLAY && !ccmap_is_learning()) {
+                            s_TGGesture.Press(now);
+                            show_tone_generators(now);
+                        } else if (!handle_encoder_press()) {
                             encoder_preview_note_on();
                         }
                     } else {
@@ -681,7 +718,21 @@ void process_buttons(void){
                     button_time[i] = now;
                     if(i == BUTTON_NUM_ENCODER){
                         CLogger::Get ()->Write (FromButtons, LogDebug, "encoder released");
-                        encoder_preview_note_off();
+                        if (s_TGGesture.Pending()) {
+                            const auto action = s_TGGesture.Release(now);
+                            if (action == M0SSTG::Action::Next) {
+                                s_SelectedTG = M0SSTG::Next(s_SelectedTG, minidexed->GetToneGeneratorCount());
+                                op_active = 0;
+                                param_active = PARAM_NONE;
+                                load_user_slot_loaded = -1;
+                                refresh_preset_bank_cache();
+                            } else if (action == M0SSTG::Action::Toggle) {
+                                minidexed->ToggleToneGenerator(s_SelectedTG);
+                            }
+                            show_tone_generators(now);
+                        } else {
+                            encoder_preview_note_off();
+                        }
                     } else {
                         CLogger::Get ()->Write (FromButtons, LogDebug, "button %d released", i);
                         if (i == BUTTON_NUM_ALT || i == BUTTON_NUM_FMODE) {

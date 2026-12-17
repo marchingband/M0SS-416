@@ -268,10 +268,6 @@ CMiniDexed::CMiniDexed (CConfig *pConfig, CInterruptSystem *pInterrupt,
 		
 	SetParameter (ParameterPerformanceBank, 0);
 
-	// solo TG 0
-	for(int i=1; i<CConfig::AllToneGenerators; i++){
-		SetVolume (0, i);
-	}
 };
 
 CMiniDexed::~CMiniDexed (void)
@@ -361,7 +357,8 @@ bool CMiniDexed::Initialize (void)
 	buttons_restore_persisted_patch();
 
 	int nMIDIChan = -1;
-	if (m0ss_config_get_number("MIDIChan", &nMIDIChan))
+	const bool bSavedMIDIChan = m0ss_config_get_number("MIDIChan", &nMIDIChan);
+	if (bSavedMIDIChan)
 	{
 		nMIDIChan = constrain(nMIDIChan, 0, 16);
 		SetMIDIChannel(nMIDIChan == 0 ? CMIDIDevice::OmniMode : (uint8_t)(nMIDIChan - 1), 0);
@@ -379,11 +376,26 @@ bool CMiniDexed::Initialize (void)
 		SetParameter(ParameterReverbSize, constrain(nReverbTime, 0, 99));
 	}
 
-	// solo TG 0
-	for (unsigned i = 1; i < m_nToneGenerators; i++){
-		SetVolume (0, i);
+	if (CanUsePanelToneGenerators ())
+	{
+		// On the opt-in branch, stock performance files start with Omni/off.
+		// Give those parts independent channels; preserve explicit assignments.
+		for (unsigned i = 0; i < m_nToneGenerators; ++i)
+		{
+			if ((i != 0 || !bSavedMIDIChan)
+			    && m_nMIDIChannel[i] >= CMIDIDevice::Channels)
+			{
+				SetMIDIChannel (i, i);
+			}
+		}
 	}
-	
+	else
+	{
+		// Preserve the old behavior outside the experimental panel mode.
+		__atomic_store_n (&m_nEnabledTGMask, (1u << m_nToneGenerators) - 1, __ATOMIC_RELAXED);
+		for (unsigned i = 1; i < m_nToneGenerators; ++i) SetVolume (0, i);
+	}
+
 	
 	// setup and start the sound device
 	int Channels = 1;	// 16-bit Mono
@@ -557,24 +569,47 @@ void CMiniDexed::Process (bool bPlugAndPlayUpdated)
 
 #ifdef ARM_ALLOW_MULTI_CORE
 
+unsigned CMiniDexed::CoreForToneGenerator (unsigned nTG) const
+{
+#if RASPPI <= 3
+	return M0SSTG::CoreFor (nTG, m_nToneGenerators);
+#else
+	const unsigned nCore1 = m_pConfig->GetTGsCore1 ();
+	if (nTG < nCore1) return 1;
+	return nTG < nCore1 + m_pConfig->GetTGsCore23 () ? 2 : 3;
+#endif
+}
+
+void CMiniDexed::RenderToneGenerators (unsigned nCore, unsigned nFrames)
+{
+	assert (nFrames <= CConfig::MaxChunkSize);
+	for (unsigned nTG = 0; nTG < m_nToneGenerators; ++nTG)
+	{
+		if (CoreForToneGenerator (nTG) == nCore && (m_nBlockTGMask & M0SSTG::Bit (nTG)))
+		{
+			m_pTG[nTG]->getSamples (m_OutputLevel[nTG], nFrames);
+		}
+	}
+}
+
 void CMiniDexed::Run (unsigned nCore)
 {
 	assert (1 <= nCore && nCore < CORES);
 
 	if (nCore == 1)
 	{
-		m_CoreStatus[nCore] = CoreStatusIdle;			// core 1 ready
+		__atomic_store_n (&m_CoreStatus[nCore], CoreStatusIdle, __ATOMIC_RELEASE);			// core 1 ready
 
 		// wait for cores 2 and 3 to be ready
 		for (unsigned nCore = 2; nCore < CORES; nCore++)
 		{
-			while (m_CoreStatus[nCore] != CoreStatusIdle)
+			while (__atomic_load_n (&m_CoreStatus[nCore], __ATOMIC_ACQUIRE) != CoreStatusIdle)
 			{
 				// just wait
 			}
 		}
 
-		while (m_CoreStatus[nCore] != CoreStatusExit)
+		while (__atomic_load_n (&m_CoreStatus[nCore], __ATOMIC_ACQUIRE) != CoreStatusExit)
 		{
 			ProcessSound ();
 		}
@@ -583,36 +618,24 @@ void CMiniDexed::Run (unsigned nCore)
 	{
 		while (1)
 		{
-			m_CoreStatus[nCore] = CoreStatusIdle;		// ready to be kicked
-			while (m_CoreStatus[nCore] == CoreStatusIdle)
+			__atomic_store_n (&m_CoreStatus[nCore], CoreStatusIdle, __ATOMIC_RELEASE);		// ready to be kicked
+			while (__atomic_load_n (&m_CoreStatus[nCore], __ATOMIC_ACQUIRE) == CoreStatusIdle)
 			{
 				// just wait
 			}
 
 			// now kicked from core 1
 
-			if (m_CoreStatus[nCore] == CoreStatusExit)
+			if (__atomic_load_n (&m_CoreStatus[nCore], __ATOMIC_ACQUIRE) == CoreStatusExit)
 			{
-				m_CoreStatus[nCore] = CoreStatusUnknown;
+				__atomic_store_n (&m_CoreStatus[nCore], CoreStatusUnknown, __ATOMIC_RELEASE);
 
 				break;
 			}
 
-			assert (m_CoreStatus[nCore] == CoreStatusBusy);
+			assert (__atomic_load_n (&m_CoreStatus[nCore], __ATOMIC_ACQUIRE) == CoreStatusBusy);
 
-			// process the TGs, assigned to this core (2 or 3)
-
-			assert (m_nFramesToProcess <= m_pConfig->MaxChunkSize);
-			unsigned nTG = m_pConfig->GetTGsCore1() + (nCore-2)*m_pConfig->GetTGsCore23();
-			for (unsigned i = 0; i < m_pConfig->GetTGsCore23(); i++, nTG++)
-			{
-				assert (nTG < CConfig::AllToneGenerators);
-				if (nTG < m_pConfig->GetToneGenerators())
-				{
-					assert (m_pTG[nTG]);
-					m_pTG[nTG]->getSamples (m_OutputLevel[nTG],m_nFramesToProcess);
-				}
-			}
+			RenderToneGenerators (nCore, m_nFramesToProcess);
 		}
 	}
 }
@@ -928,6 +951,39 @@ void CMiniDexed::SetMIDIChannel (uint8_t uchChannel, unsigned nTG)
 	m_UI.ParameterChanged ();
 }
 
+bool CMiniDexed::CanUsePanelToneGenerators () const
+{
+#if defined(ARM_ALLOW_MULTI_CORE) && RASPPI <= 3
+	return m_nToneGenerators > 1;
+#else
+	return false;
+#endif
+}
+
+unsigned CMiniDexed::GetEnabledToneGeneratorMask () const
+{
+	return __atomic_load_n (&m_nEnabledTGMask, __ATOMIC_ACQUIRE);
+}
+
+void CMiniDexed::ToggleToneGenerator (unsigned nTG)
+{
+	if (!CanUsePanelToneGenerators () || nTG >= m_nToneGenerators) return;
+
+	// The panel has one writer (core 0). Render cores take one snapshot per
+	// block. Panic through the adapter's lock so a muted note never reappears.
+	const unsigned oldMask = GetEnabledToneGeneratorMask ();
+	const unsigned bit = M0SSTG::Bit (nTG);
+	if (oldMask & bit)
+	{
+		__atomic_store_n (&m_nEnabledTGMask, oldMask & ~bit, __ATOMIC_RELEASE);
+		m_pTG[nTG]->panic ();
+	}
+	else
+	{
+		__atomic_store_n (&m_nEnabledTGMask, oldMask | bit, __ATOMIC_RELEASE);
+	}
+}
+
 void CMiniDexed::keyup (int16_t pitch, unsigned nTG)
 {
 	assert (nTG < CConfig::AllToneGenerators);
@@ -945,7 +1001,7 @@ void CMiniDexed::keyup (int16_t pitch, unsigned nTG)
 void CMiniDexed::keydown (int16_t pitch, uint8_t velocity, unsigned nTG)
 {
 	assert (nTG < CConfig::AllToneGenerators);
-	if (nTG >= m_nToneGenerators) return;  // Not an active TG
+	if (nTG >= m_nToneGenerators || !(GetEnabledToneGeneratorMask () & M0SSTG::Bit (nTG))) return;
 
 	assert (m_pTG[nTG]);
 
@@ -1443,26 +1499,23 @@ void CMiniDexed::ProcessSound (void)
 		}
 
 		m_nFramesToProcess = nFrames;
+		m_nBlockTGMask = GetEnabledToneGeneratorMask ();
+		// Release/acquire publishes the frame count and mask to the render
+		// workers, and publishes each completed output buffer back to the mixer.
 
 		// kick secondary cores
 		for (unsigned nCore = 2; nCore < CORES; nCore++)
 		{
-			assert (m_CoreStatus[nCore] == CoreStatusIdle);
-			m_CoreStatus[nCore] = CoreStatusBusy;
+			assert (__atomic_load_n (&m_CoreStatus[nCore], __ATOMIC_ACQUIRE) == CoreStatusIdle);
+			__atomic_store_n (&m_CoreStatus[nCore], CoreStatusBusy, __ATOMIC_RELEASE);
 		}
 
-		// process the TGs assigned to core 1
-		assert (nFrames <= CConfig::MaxChunkSize);
-		for (unsigned i = 0; i < m_pConfig->GetTGsCore1(); i++)
-		{
-			assert (m_pTG[i]);
-			m_pTG[i]->getSamples (m_OutputLevel[i], nFrames);
-		}
+		RenderToneGenerators (1, nFrames);
 
 		// wait for cores 2 and 3 to complete their work
 		for (unsigned nCore = 2; nCore < CORES; nCore++)
 		{
-			while (m_CoreStatus[nCore] != CoreStatusIdle)
+			while (__atomic_load_n (&m_CoreStatus[nCore], __ATOMIC_ACQUIRE) != CoreStatusIdle)
 			{
 				// just wait
 			}
@@ -1472,6 +1525,7 @@ void CMiniDexed::ProcessSound (void)
 		// Audio signal path after tone generators starts here
 		//
 
+#if RASPPI == 5
 		if (m_bQuadDAC8Chan) {
 			// This is only supported when there are 8 TGs
 			assert (m_nToneGenerators == 8);
@@ -1511,6 +1565,7 @@ void CMiniDexed::ProcessSound (void)
 			}
 		}
 		else
+#endif
 		{
 			// Mix everything down to stereo		
 			uint8_t indexL=0, indexR=1;
@@ -1527,7 +1582,7 @@ void CMiniDexed::ProcessSound (void)
 
 			for (uint8_t i = 0; i < m_nToneGenerators; i++)
 			{
-				tg_mixer->doAddMix(i,m_OutputLevel[i]);
+				if (m_nBlockTGMask & M0SSTG::Bit (i)) tg_mixer->doAddMix(i,m_OutputLevel[i]);
 			}
 			// END TG mixing
 
@@ -1543,7 +1598,7 @@ void CMiniDexed::ProcessSound (void)
 
 				for (uint8_t i = 0; i < m_nToneGenerators; i++)
 				{
-					reverb_send_mixer->doAddMix(i,m_OutputLevel[i]);
+					if (m_nBlockTGMask & M0SSTG::Bit (i)) reverb_send_mixer->doAddMix(i,m_OutputLevel[i]);
 				}
 
 				m_ReverbSpinLock.Acquire ();
@@ -1569,7 +1624,10 @@ void CMiniDexed::ProcessSound (void)
 			}
 
 			// Convert dual float array (left, right) to single int16 array (left/right)
-			arm_scale_zip_f32(SampleBuffer[indexL], SampleBuffer[indexR], nMasterVolume, tmp_float, nFrames);
+			const unsigned nEnabled = __builtin_popcount (m_nBlockTGMask);
+			const float fGain = CanUsePanelToneGenerators () && nEnabled > 1
+				? nMasterVolume / nEnabled : nMasterVolume;
+			arm_scale_zip_f32(SampleBuffer[indexL], SampleBuffer[indexR], fGain, tmp_float, nFrames);
 
 			arm_float_to_q23(tmp_float,tmp_int,nFrames*2);
 
