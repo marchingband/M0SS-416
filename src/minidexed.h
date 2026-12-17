@@ -245,6 +245,10 @@ public:
 	bool SaveUserSlot (unsigned nSlot, unsigned nTG = 0);
 	bool LoadUserSlot (unsigned nSlot, unsigned nTG = 0);
 	bool IsUserSlotPopulated (unsigned nSlot) const;
+	unsigned GetToneGeneratorCount () const { return m_nToneGenerators; }
+	bool CanUsePanelToneGenerators () const;
+	unsigned GetEnabledToneGeneratorMask () const;
+	void ToggleToneGenerator (unsigned nTG);
 
 	bool SavePerformance (void);
 	bool DoSavePerformance (void);
@@ -280,6 +284,7 @@ private:
 	
 	unsigned m_nToneGenerators;
 	unsigned m_nPolyphony;
+	unsigned m_nEnabledTGMask = 1;
 
 	CDexedAdapter *m_pTG[CConfig::AllToneGenerators];
 
@@ -341,8 +346,11 @@ private:
 
 #ifdef ARM_ALLOW_MULTI_CORE
 //	unsigned m_nActiveTGsLog2;
-	volatile TCoreStatus m_CoreStatus[CORES];
-	volatile unsigned m_nFramesToProcess;
+	TCoreStatus m_CoreStatus[CORES];
+	unsigned m_nFramesToProcess;
+	unsigned m_nBlockTGMask;
+	unsigned CoreForToneGenerator (unsigned nTG) const;
+	void RenderToneGenerators (unsigned nCore, unsigned nFrames);
 	float32_t m_OutputLevel[CConfig::AllToneGenerators][CConfig::MaxChunkSize];
 #endif
 

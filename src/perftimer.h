@@ -39,6 +39,7 @@ private:
 
 	unsigned m_nStartTicks;
 	unsigned m_nMaximumMicros;
+	unsigned m_nDeadlineMisses;
 
 	unsigned m_nLastDumpTicks;
 };

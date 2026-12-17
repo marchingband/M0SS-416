@@ -26,6 +26,10 @@ It applies to Circle `f18c60fa38042ea7132533e658abfafd5bd63435` and Synth_Dexed
 Build the dependencies, including `circle-stdlib/libs/circle/addon/WS28XX`, then
 build the firmware in `src/`. The output is `src/kernel8.img`.
 
+## Experimental multi-TG firmware
+
+See [multi-TG controls, design and test plan](docs/multi-tg.md).
+
 ## Acknowledgements
 
 This is a fork of MiniDexed. Special thanks to:
